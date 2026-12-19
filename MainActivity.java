@@ -625,11 +625,15 @@ public class MainActivity extends Activity {
                LinearLayout.LayoutParams lp =
                         new LinearLayout.LayoutParams(-1, -2);
                 lp.setMargins(0, 8, 0, 8);
-                body.addView(view, lp);
+
+                results.addView(view, lp);
             }
         }
 
         body.addView(button("＋ ثبت تراکنش جدید",
                 this::showTransaction));
+
+        body.addView(button("بازگشت به داشبورد",
+                this::showDashboard));
     }
 }
