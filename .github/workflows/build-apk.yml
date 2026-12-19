@@ -34,7 +34,10 @@ jobs:
 
       - name: Extract project
         run: unzip -q SandoghAndroid-Source-v0.1.0.zip -d .
-
+      - name: Update Java files
+        run: |
+          cp MainActivity.java SandoghAndroid/app/src/main/java/ir/sandogh/manager/
+          cp DatabaseHelper.java SandoghAndroid/app/src/main/java/ir/sandogh/manager/
       - name: Build APK
         run: gradle -p SandoghAndroid assembleDebug
 
