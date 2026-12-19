@@ -622,4 +622,14 @@ public class MainActivity extends Activity {
                 view.setBackgroundColor(Color.WHITE);
                 view.setPadding(16, 18, 16, 18);
 
-               
+               LinearLayout.LayoutParams lp =
+                        new LinearLayout.LayoutParams(-1, -2);
+                lp.setMargins(0, 8, 0, 8);
+                body.addView(view, lp);
+            }
+        }
+
+        body.addView(button("＋ ثبت تراکنش جدید",
+                this::showTransaction));
+    }
+}
