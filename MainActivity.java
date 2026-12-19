@@ -112,5 +112,6 @@ public class MainActivity extends Activity {
             ));
         }
     }
-    body.addView(button("ثبت تراکنش", this::showTransaction));
+            body.addView(button("ثبت تراکنش", this::showTransaction));
     }
+}
