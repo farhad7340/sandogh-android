@@ -32,12 +32,30 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Check source files
+        run: |
+          test -f MainActivity.java
+          test -f DatabaseHelper.java
+          echo "Source files found."
+
       - name: Extract project
         run: unzip -q SandoghAndroid-Source-v0.1.0.zip -d .
-      - name: Update Java files
+
+      - name: Install latest Java files
         run: |
-          cp MainActivity.java SandoghAndroid/app/src/main/java/ir/sandogh/manager/
-          cp DatabaseHelper.java SandoghAndroid/app/src/main/java/ir/sandogh/manager/
+          DEST="SandoghAndroid/app/src/main/java/ir/sandogh/manager"
+          mkdir -p "$DEST"
+          cp MainActivity.java "$DEST/MainActivity.java"
+          cp DatabaseHelper.java "$DEST/DatabaseHelper.java"
+
+      - name: Verify Java files
+        run: |
+          DEST="SandoghAndroid/app/src/main/java/ir/sandogh/manager"
+          grep -q "private void showTransactions()" "$DEST/MainActivity.java"
+          grep -q "double feePercent" "$DEST/DatabaseHelper.java"
+          grep -q "l.fee_percent" "$DEST/DatabaseHelper.java"
+          echo "Java files verified successfully."
+
       - name: Build APK
         run: gradle -p SandoghAndroid assembleDebug
 
