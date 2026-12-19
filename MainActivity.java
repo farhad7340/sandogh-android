@@ -99,46 +99,18 @@ public class MainActivity extends Activity {
     private long amount(EditText e) {
         try { long n=Long.parseLong(toEnglishDigits(e.getText().toString().trim())); return n>0?n:0; } catch(Exception ex){return 0;}
     }
-    private void showLoan() {
-        base("ثبت تسهیلات"); android.widget.Spinner sp=memberPicker();
-        EditText principal=field("مبلغ اصل وام (تومان)",InputType.TYPE_CLASS_NUMBER);
-        EditText count=field("تعداد اقساط",InputType.TYPE_CLASS_NUMBER);
-        EditText interval=field("فاصله اقساط به ماه (مثلاً ۱)",InputType.TYPE_CLASS_NUMBER);
-        EditText date=field("تاریخ پرداخت (۱۴۰۵/۰۹/۲۸)",InputType.TYPE_CLASS_TEXT);
-        body.addView(text("کارمزد: ۳٪ از اصل وام",16,ink,true));
-        body.addView(button("ذخیره تسهیلات",()->{
-            long p=amount(principal), n=amount(count), m=amount(interval); String d=toEnglishDigits(date.getText().toString().trim());
-            if(sp.getSelectedItemPosition()<0||p<=0||p>Long.MAX_VALUE/10||n<=0||n>1200||m<=0||m>120||!d.matches("[0-9]{4}/[0-9]{2}/[0-9]{2}")){toast("اطلاعات تسهیلات را کامل و صحیح وارد کنید.");return;}
-            long id=db.addLoan(memberIds[sp.getSelectedItemPosition()],p*10,(int)n,(int)m,d);
-            if(id!=-1){toast("تسهیلات ثبت شد.");showLoans();}else toast("خطا در ثبت تسهیلات");
-        }));
-    }
-    private void showTransaction() {
-        base("ثبت تراکنش"); android.widget.Spinner sp=memberPicker();
-        android.widget.Spinner kind=new android.widget.Spinner(this);
-        String[] kinds={"دریافت","پرداخت"};
-        android.widget.ArrayAdapter<String> ka=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,kinds); ka.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);kind.setAdapter(ka);body.addView(kind);
-        android.widget.Spinner cat=new android.widget.Spinner(this);
-        String[] cats={"سهم عضویت ماهانه","پرداخت قسط تسهیلات","تسویه کامل حساب عضو","عودت مانده سهام عضویت","سایر موارد"};
-        android.widget.ArrayAdapter<String> ca=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,cats);ca.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);cat.setAdapter(ca);body.addView(cat);
-        EditText a=field("مبلغ (تومان)",InputType.TYPE_CLASS_NUMBER); EditText date=field("تاریخ (۱۴۰۵/۰۹/۲۸)",InputType.TYPE_CLASS_TEXT); EditText note=field("توضیحات",InputType.TYPE_CLASS_TEXT);
-        body.addView(button("ذخیره تراکنش",()->{
-            long v=amount(a);String d=toEnglishDigits(date.getText().toString().trim());
-            if(sp.getSelectedItemPosition()<0||v<=0||v>Long.MAX_VALUE/10||!d.matches("[0-9]{4}/[0-9]{2}/[0-9]{2}")){toast("عضو، مبلغ و تاریخ را بررسی کنید.");return;}
-            long id=db.addTransaction(memberIds[sp.getSelectedItemPosition()],kinds[kind.getSelectedItemPosition()],cats[cat.getSelectedItemPosition()],v*10,d,note.getText().toString());
-            if(id!=-1){toast("تراکنش ثبت شد.");showTransactions();}else toast("خطا در ثبت تراکنش");
-        }));
-    }
-    private void showLoans() {
-        base("فهرست تسهیلات");try(Cursor c=db.getLoans()){while(c.moveToNext()){
-            long p=c.getLong(3); int n=c.getInt(4);
-            body.addView(text(c.getString(1)+" "+c.getString(2)+"\nاصل وام: "+(p/10)+" تومان | اقساط: "+n+"\nتاریخ: "+c.getString(5)+" | کارمزد: ۳٪",16,ink,true));
-        }}
-        body.addView(button("ثبت تسهیلات",this::showLoan));
-    }
     private void showTransactions() {
-        base("فهرست تراکنش‌ها");try(Cursor c=db.getTransactions()){while(c.moveToNext()){
-            body.addView(text(c.getString(1)+" "+c.getString(2)+" | "+c.getString(3)+"\n"+c.getString(4)+" | "+(c.getLong(5)/10)+" تومان\n"+c.getString(6),16,ink,true));
-        }}body.addView(button("ثبت تراکنش",this::showTransaction));
+    base("فهرست تراکنش‌ها");
+    try (Cursor c = db.getTransactions()) {
+        while (c.moveToNext()) {
+            body.addView(text(
+                c.getString(1) + " " + c.getString(2)
+                + "\n" + c.getString(3) + " | " + c.getString(4)
+                + "\nمبلغ: " + (c.getLong(5) / 10) + " تومان"
+                + "\nتاریخ: " + c.getString(6),
+                16, ink, true
+            ));
+        }
     }
-}
+    body.addView(button("ثبت تراکنش", this::showTransaction));
+    }
