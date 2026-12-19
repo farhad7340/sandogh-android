@@ -1,4 +1,3 @@
-
 package ir.sandogh.manager;
 
 import android.content.ContentValues;
@@ -8,235 +7,170 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
-
     private static final String DB_NAME = "sandogh_local.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
     }
 
-    @Override
-    public void onCreate(SQLiteDatabase db) {
-
-        db.execSQL(
-                "CREATE TABLE members (" +
-                        "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                        "national_id TEXT NOT NULL UNIQUE," +
-                        "first_name TEXT NOT NULL," +
-                        "last_name TEXT NOT NULL," +
-                        "mobile TEXT," +
-                        "joined_at TEXT NOT NULL," +
-                        "active INTEGER NOT NULL DEFAULT 1," +
-                        "created_at TEXT NOT NULL," +
-                        "updated_at TEXT NOT NULL)"
-        );
-
-        db.execSQL(
-                "CREATE TABLE transactions (" +
-                        "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                        "member_id INTEGER," +
-                        "kind TEXT NOT NULL," +
-                        "category TEXT NOT NULL," +
-                        "amount_rial INTEGER NOT NULL," +
-                        "happened_at TEXT NOT NULL," +
-                        "tracking_code TEXT," +
-                        "note TEXT," +
-                        "status TEXT NOT NULL DEFAULT 'ACTIVE'," +
-                        "created_at TEXT NOT NULL," +
-                        "updated_at TEXT NOT NULL," +
-                        "FOREIGN KEY(member_id) REFERENCES members(id))"
-        );
-
-        db.execSQL(
-                "CREATE TABLE loans (" +
-                        "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                        "member_id INTEGER NOT NULL," +
-                        "principal_rial INTEGER NOT NULL," +
-                        "fee_percent REAL NOT NULL DEFAULT 3," +
-                        "paid_at TEXT NOT NULL," +
-                        "installment_count INTEGER NOT NULL," +
-                        "interval_months INTEGER NOT NULL DEFAULT 1," +
-                        "status TEXT NOT NULL DEFAULT 'ACTIVE'," +
-                        "created_at TEXT NOT NULL," +
-                        "updated_at TEXT NOT NULL," +
-                        "FOREIGN KEY(member_id) REFERENCES members(id))"
-        );
-
-        db.execSQL(
-                "CREATE TABLE audit_log (" +
-                        "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                        "table_name TEXT NOT NULL," +
-                        "record_id INTEGER NOT NULL," +
-                        "action TEXT NOT NULL," +
-                        "before_json TEXT," +
-                        "after_json TEXT," +
-                        "reason TEXT," +
-                        "changed_at TEXT NOT NULL)"
-        );
-
-        db.execSQL(
-                "CREATE INDEX idx_members_name " +
-                        "ON members(last_name, first_name)"
-        );
-
-        db.execSQL(
-                "CREATE INDEX idx_transactions_member_date " +
-                        "ON transactions(member_id, happened_at)"
-        );
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE members (id INTEGER PRIMARY KEY AUTOINCREMENT, national_id TEXT NOT NULL UNIQUE, first_name TEXT NOT NULL, last_name TEXT NOT NULL, mobile TEXT, joined_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, kind TEXT NOT NULL, category TEXT NOT NULL, amount_rial INTEGER NOT NULL, happened_at TEXT NOT NULL, tracking_code TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'ACTIVE', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
+        db.execSQL("CREATE TABLE loans (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, principal_rial INTEGER NOT NULL, fee_percent REAL NOT NULL DEFAULT 3, paid_at TEXT NOT NULL, installment_count INTEGER NOT NULL, interval_months INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'ACTIVE', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
+        db.execSQL("CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, record_id INTEGER NOT NULL, action TEXT NOT NULL, before_json TEXT, after_json TEXT, reason TEXT, changed_at TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE contribution_rates (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, amount_toman INTEGER NOT NULL, effective_from TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
+        db.execSQL("CREATE INDEX idx_members_name ON members(last_name, first_name)");
+        db.execSQL("CREATE INDEX idx_transactions_member_date ON transactions(member_id, happened_at)");
+        db.execSQL("CREATE INDEX idx_contribution_member_date ON contribution_rates(member_id, effective_from)");
     }
 
-    @Override
-    public void onUpgrade(
-            SQLiteDatabase db,
-            int oldVersion,
-            int newVersion) {
-        // ساختار فعلی برای این نسخه حفظ می‌شود.
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS contribution_rates (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, amount_toman INTEGER NOT NULL, effective_from TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_contribution_member_date ON contribution_rates(member_id, effective_from)");
+        }
     }
 
-    public boolean addMember(
-            String nationalId,
-            String first,
-            String last,
-            String mobile,
-            String joinedAt) {
+    private String now() { return java.time.Instant.now().toString(); }
 
-        SQLiteDatabase db = getWritableDatabase();
+    public boolean addMember(String nationalId, String first, String last, String mobile, String joinedAt) {
+        return addMember(nationalId, first, last, mobile, joinedAt, 0);
+    }
 
-        ContentValues v = new ContentValues();
-
-        String now = java.time.Instant.now().toString();
-
-        v.put("national_id", nationalId);
-        v.put("first_name", first);
-        v.put("last_name", last);
-        v.put("mobile", mobile);
-        v.put("joined_at", joinedAt);
-        v.put("created_at", now);
-        v.put("updated_at", now);
-
-        return db.insert("members", null, v) != -1;
+    public boolean addMember(String nationalId, String first, String last, String mobile,
+                             String joinedAt, long initialContributionToman) {
+        SQLiteDatabase database = getWritableDatabase();
+        database.beginTransaction();
+        try {
+            ContentValues v = new ContentValues();
+            String timestamp = now();
+            v.put("national_id", nationalId);
+            v.put("first_name", first);
+            v.put("last_name", last);
+            v.put("mobile", mobile);
+            v.put("joined_at", joinedAt);
+            v.put("created_at", timestamp);
+            v.put("updated_at", timestamp);
+            long memberId = database.insertOrThrow("members", null, v);
+            if (initialContributionToman > 0) {
+                ContentValues rate = new ContentValues();
+                rate.put("member_id", memberId);
+                rate.put("amount_toman", initialContributionToman);
+                rate.put("effective_from", joinedAt.equals("ثبت نشده") ? "0000/00/00" : joinedAt);
+                rate.put("created_at", timestamp);
+                database.insertOrThrow("contribution_rates", null, rate);
+            }
+            database.setTransactionSuccessful();
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            database.endTransaction();
+        }
     }
 
     public Cursor getMembers(String query) {
-
         String q = "%" + (query == null ? "" : query.trim()) + "%";
-
         return getReadableDatabase().rawQuery(
-                "SELECT id,national_id,first_name,last_name,mobile,active " +
-                        "FROM members " +
-                        "WHERE national_id LIKE ? " +
-                        "OR first_name LIKE ? " +
-                        "OR last_name LIKE ? " +
-                        "OR mobile LIKE ? " +
-                        "ORDER BY last_name,first_name",
-                new String[]{q, q, q, q}
-        );
+                "SELECT id,national_id,first_name,last_name,mobile,active FROM members " +
+                "WHERE national_id LIKE ? OR first_name LIKE ? OR last_name LIKE ? OR mobile LIKE ? " +
+                "ORDER BY last_name,first_name", new String[]{q, q, q, q});
+    }
+
+    public Cursor getMember(long memberId) {
+        return getReadableDatabase().rawQuery(
+                "SELECT id,national_id,first_name,last_name,mobile,joined_at,active FROM members WHERE id=?",
+                new String[]{String.valueOf(memberId)});
     }
 
     public int getMemberCount() {
-
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT COUNT(*) FROM members WHERE active=1",
-                null)) {
-
+                "SELECT COUNT(*) FROM members WHERE active=1", null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
         }
     }
 
     public long getActiveLoanCount() {
-
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT COUNT(*) FROM loans WHERE status='ACTIVE'",
-                null)) {
-
+                "SELECT COUNT(*) FROM loans WHERE status='ACTIVE'", null)) {
             return c.moveToFirst() ? c.getLong(0) : 0;
         }
     }
 
-    public long addLoan(
-            long memberId,
-            long principal,
-            int count,
-            int interval,
-            String date,
-            double feePercent) {
+    public long getCurrentContribution(long memberId) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT amount_toman FROM contribution_rates WHERE member_id=? " +
+                "ORDER BY effective_from DESC,id DESC LIMIT 1",
+                new String[]{String.valueOf(memberId)})) {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        }
+    }
 
+    public Cursor getContributionHistory(long memberId) {
+        return getReadableDatabase().rawQuery(
+                "SELECT id,amount_toman,effective_from FROM contribution_rates " +
+                "WHERE member_id=? ORDER BY effective_from DESC,id DESC",
+                new String[]{String.valueOf(memberId)});
+    }
+
+    public boolean addContributionRate(long memberId, long amountToman, String effectiveFrom) {
+        if (amountToman <= 0) return false;
+        SQLiteDatabase database = getWritableDatabase();
+        try (Cursor c = database.rawQuery(
+                "SELECT effective_from FROM contribution_rates WHERE member_id=? " +
+                "ORDER BY effective_from DESC,id DESC LIMIT 1",
+                new String[]{String.valueOf(memberId)})) {
+            if (c.moveToFirst() && effectiveFrom.compareTo(c.getString(0)) < 0) return false;
+        }
         ContentValues v = new ContentValues();
+        v.put("member_id", memberId);
+        v.put("amount_toman", amountToman);
+        v.put("effective_from", effectiveFrom);
+        v.put("created_at", now());
+        return database.insert("contribution_rates", null, v) != -1;
+    }
 
-        String now = java.time.Instant.now().toString();
-
+    public long addLoan(long memberId, long principal, int count, int interval,
+                        String date, int feePercent) {
+        ContentValues v = new ContentValues();
+        String timestamp = now();
         v.put("member_id", memberId);
         v.put("principal_rial", principal);
         v.put("fee_percent", feePercent);
         v.put("installment_count", count);
         v.put("interval_months", interval);
         v.put("paid_at", date);
-        v.put("created_at", now);
-        v.put("updated_at", now);
-
+        v.put("created_at", timestamp);
+        v.put("updated_at", timestamp);
         return getWritableDatabase().insert("loans", null, v);
     }
 
-    public long addTransaction(
-            long memberId,
-            String kind,
-            String category,
-            long amount,
-            String date,
-            String note) {
-
+    public long addTransaction(long memberId, String kind, String category,
+                               long amount, String date, String note) {
         ContentValues v = new ContentValues();
-
-        String now = java.time.Instant.now().toString();
-
+        String timestamp = now();
         v.put("member_id", memberId);
         v.put("kind", kind);
         v.put("category", category);
         v.put("amount_rial", amount);
         v.put("happened_at", date);
         v.put("note", note);
-        v.put("created_at", now);
-        v.put("updated_at", now);
-
-        return getWritableDatabase().insert(
-                "transactions", null, v);
+        v.put("created_at", timestamp);
+        v.put("updated_at", timestamp);
+        return getWritableDatabase().insert("transactions", null, v);
     }
 
     public Cursor getLoans() {
-
         return getReadableDatabase().rawQuery(
-                "SELECT " +
-                        "l.id," +
-                        "m.first_name," +
-                        "m.last_name," +
-                        "l.principal_rial," +
-                        "l.installment_count," +
-                        "l.paid_at," +
-                        "l.status," +
-                        "l.fee_percent " +
-                        "FROM loans l " +
-                        "JOIN members m ON m.id=l.member_id " +
-                        "ORDER BY l.id DESC",
-                null
-        );
+                "SELECT l.id,m.first_name,m.last_name,l.principal_rial," +
+                "l.installment_count,l.paid_at,l.status,l.fee_percent " +
+                "FROM loans l JOIN members m ON m.id=l.member_id ORDER BY l.id DESC", null);
     }
 
     public Cursor getTransactions() {
-
         return getReadableDatabase().rawQuery(
-                "SELECT " +
-                        "t.id," +
-                        "m.first_name," +
-                        "m.last_name," +
-                        "t.kind," +
-                        "t.category," +
-                        "t.amount_rial," +
-                        "t.happened_at " +
-                        "FROM transactions t " +
-                        "JOIN members m ON m.id=t.member_id " +
-                        "ORDER BY t.id DESC",
-                null
-        );
+                "SELECT t.id,m.first_name,m.last_name,t.kind,t.category,t.amount_rial,t.happened_at " +
+                "FROM transactions t JOIN members m ON m.id=t.member_id ORDER BY t.id DESC", null);
     }
 }
