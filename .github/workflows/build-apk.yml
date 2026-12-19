@@ -77,7 +77,7 @@ jobs:
           grep -q "showLoan" "$DEST/MainActivity.java"
           grep -q "showTransaction" "$DEST/MainActivity.java"
           grep -q "showLoans" "$DEST/MainActivity.java"
-          grep -q "double feePercent" "$DEST/DatabaseHelper.java"
+          grep -q "int feePercent" "$DEST/DatabaseHelper.java"
           grep -q "l.fee_percent" "$DEST/DatabaseHelper.java"
 
           echo "Java files verified successfully."
