@@ -34,33 +34,62 @@ jobs:
 
       - name: Check source files
         run: |
+          set -eux
           test -f MainActivity.java
           test -f DatabaseHelper.java
-          echo "Source files found."
+          test -f SandoghAndroid-Source-v0.1.0.zip
 
-      - name: Extract project
-        run: unzip -q SandoghAndroid-Source-v0.1.0.zip -d .
+      - name: Extract and find project
+        run: |
+          set -eux
+          mkdir -p extracted
+          unzip -q SandoghAndroid-Source-v0.1.0.zip -d extracted
+
+          SETTINGS_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: Gradle settings file was not found inside ZIP."
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project found at: $PROJECT_DIR"
 
       - name: Install latest Java files
         run: |
-          DEST="SandoghAndroid/app/src/main/java/ir/sandogh/manager"
+          set -eux
+          DEST="$PROJECT_DIR/app/src/main/java/ir/sandogh/manager"
           mkdir -p "$DEST"
           cp MainActivity.java "$DEST/MainActivity.java"
           cp DatabaseHelper.java "$DEST/DatabaseHelper.java"
 
       - name: Verify Java files
         run: |
-          DEST="SandoghAndroid/app/src/main/java/ir/sandogh/manager"
-          grep -q "private void showTransactions()" "$DEST/MainActivity.java"
+          set -eux
+          DEST="$PROJECT_DIR/app/src/main/java/ir/sandogh/manager"
+
+          test -f "$DEST/MainActivity.java"
+          test -f "$DEST/DatabaseHelper.java"
+
+          grep -q "showTransactions" "$DEST/MainActivity.java"
+          grep -q "showLoan" "$DEST/MainActivity.java"
+          grep -q "showTransaction" "$DEST/MainActivity.java"
+          grep -q "showLoans" "$DEST/MainActivity.java"
           grep -q "double feePercent" "$DEST/DatabaseHelper.java"
           grep -q "l.fee_percent" "$DEST/DatabaseHelper.java"
+
           echo "Java files verified successfully."
 
       - name: Build APK
-        run: gradle -p SandoghAndroid assembleDebug
+        run: |
+          set -eux
+          gradle -p "$PROJECT_DIR" assembleDebug
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" sandogh-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: sandogh-debug-apk
-          path: SandoghAndroid/app/build/outputs/apk/debug/app-debug.apk
+          path: sandogh-debug.apk
