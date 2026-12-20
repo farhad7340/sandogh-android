@@ -177,8 +177,7 @@ public class MainActivity extends Activity {
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setBackgroundColor(Color.rgb(244,247,251));
         TextView header = text(title, 23, Color.WHITE, true);
-        header.setBackground(gradient(navy,Color.rgb(24,62,81),0)); header.setPadding(dp(20),dp(20),dp(20),dp(20));
-        root.addView(header);
+        header.setBackground(gradient(navy,Color.rgb(24,62,81),0)); header.setPadding(dp(20),dp(20),dp(20),dp(20));        root.addView(header);
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
         body = new LinearLayout(this); body.setPadding(dp(16),dp(16),dp(16),dp(24));
         body.setOrientation(LinearLayout.VERTICAL); scroll.addView(body);
@@ -274,30 +273,46 @@ public class MainActivity extends Activity {
         }
         TextView heading=text("سامانه مدیریت صندوق",22,Color.WHITE,true);
         heading.setGravity(Gravity.CENTER); hero.addView(heading);
-        TextView sub=text("اعضا، تسهیلات و گردش مالی",14,Color.rgb(195,218,230),false);
-        sub.setGravity(Gravity.CENTER); hero.addView(sub);
         body.addView(hero);
         TextView date=text(todayPersian(),16,Color.rgb(0,105,112),true);
         date.setGravity(Gravity.CENTER); date.setBackground(panel(Color.rgb(220,244,242),14));
         LinearLayout.LayoutParams dateLp=new LinearLayout.LayoutParams(-1,-2); dateLp.setMargins(0,dp(12),0,dp(4)); body.addView(date,dateLp);
-        long deposits=0, withdrawals=0, principal=0;
+        long deposits=0, withdrawals=0, principal=0, received=0, paid=0;
+        long repayments=0, transactionCount=0, depositCount=0, repaymentCount=0, loanCount=0;
         try(Cursor c=db.reportTransactions(-1)) {
             while(c.moveToNext()) {
-                if("دریافت".equals(c.getString(2)) && "سهم عضویت ماهانه".equals(c.getString(3))) deposits+=c.getLong(4);
-                if(!"دریافت".equals(c.getString(2)) && "عودت مانده سهام عضویت".equals(c.getString(3))) withdrawals+=c.getLong(4);
+                transactionCount++;
+                long value=c.getLong(4);
+                boolean incoming="دریافت".equals(c.getString(2));
+                if(incoming) received+=value; else paid+=value;
+                if(incoming && "سهم عضویت ماهانه".equals(c.getString(3))) {
+                    deposits+=value;
+                    depositCount++;
+                }
+                if(incoming && "پرداخت قسط تسهیلات".equals(c.getString(3))) {
+                    repayments+=value;
+                    repaymentCount++;
+                }
+                if(!incoming && "عودت مانده سهام عضویت".equals(c.getString(3))) withdrawals+=value;
             }
         }
-        try(Cursor c=db.reportLoans(-1)) { while(c.moveToNext()) principal+=c.getLong(2); }
+        try(Cursor c=db.reportLoans(-1)) {
+            while(c.moveToNext()) { principal+=c.getLong(2); loanCount++; }
+        }
         LinearLayout finance=new LinearLayout(this);
         finance.setOrientation(LinearLayout.VERTICAL);
         finance.setBackground(gradient(navy,Color.rgb(0,113,119),22));
         finance.setPadding(dp(16),dp(12),dp(16),dp(12));
         finance.setElevation(dp(3));
         TextView fl=text("خلاصه مالی صندوق",19,Color.WHITE,true); finance.addView(fl);
-        TextView balance=text("مانده سهام عضویت\n"+faNumber((deposits-withdrawals)/10)+" تومان",21,Color.WHITE,true);
+        TextView balance=text("مانده سهام عضویت: "+faNumber((deposits-withdrawals)/10)+" تومان",20,Color.WHITE,true);
         finance.addView(balance);
-        TextView loans=text("مجموع مبلغ وام‌های ثبت‌شده: "+faNumber(principal/10)+" تومان",15,Color.rgb(205,240,237),false);
-        finance.addView(loans);
+        finance.addView(text("جمع کل دریافتی‌ها: "+faNumber(received/10)+" تومان",15,Color.rgb(225,245,243),false));
+        finance.addView(text("جمع کل پرداختی‌ها: "+faNumber(paid/10)+" تومان",15,Color.rgb(225,245,243),false));
+        finance.addView(text("سهم عضویت ماهانه وصول‌شده: "+faNumber(deposits/10)+" تومان  |  "+faNumber(depositCount)+" نوبت",15,Color.rgb(205,240,237),false));
+        finance.addView(text("اقساط تسهیلات وصول‌شده: "+faNumber(repayments/10)+" تومان  |  "+faNumber(repaymentCount)+" نوبت",15,Color.rgb(205,240,237),false));
+        finance.addView(text("مجموع تسهیلات ثبت‌شده: "+faNumber(principal/10)+" تومان  |  "+faNumber(loanCount)+" فقره",15,Color.rgb(205,240,237),false));
+        finance.addView(text("تعداد کل تراکنش‌های ثبت‌شده: "+faNumber(transactionCount),15,Color.rgb(205,240,237),false));
         finance.setOnClickListener(v->showReports());
         LinearLayout.LayoutParams financeLp=new LinearLayout.LayoutParams(-1,-2);
         financeLp.setMargins(0,dp(8),0,dp(10)); body.addView(finance,financeLp);
@@ -357,8 +372,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton("انصراف",null).setPositiveButton("تأیید",(d,w)->{
                         if(!checkPin(pin.getText().toString())) { toast("رمز نادرست است."); return; }
                         prefs.edit().putBoolean("pin_disabled",true).putBoolean("fingerprint",false).apply(); showSettings();
-                    }).show();
-            }
+                    }).show();            }
         }));
         if(!prefs.getBoolean("pin_disabled",false)) body.addView(button("تغییر رمز ورود", this::changePin));
         body.addView(button(prefs.getBoolean("fingerprint", false) ? "غیرفعال کردن اثر انگشت" : "فعال کردن اثر انگشت", () -> {
@@ -537,8 +551,7 @@ public class MainActivity extends Activity {
                     count++; total+=c.getLong(4);
                     body.addView(text("مبلغ: "+money(c.getLong(4)/10)+" تومان\nتاریخ: "+c.getString(5)
                         +"\nتوضیحات: "+(c.getString(6)==null?"":c.getString(6)),15,ink,true));
-                    long tid=c.getLong(7);
-                    try(Cursor r=db.receipt(tid)) { if(r.moveToFirst()) {
+                    long tid=c.getLong(7);                    try(Cursor r=db.receipt(tid)) { if(r.moveToFirst()) {
                         String filename=r.getString(0);
                         body.addView(button("دریافت رسید: "+filename,()->exportReceipt(tid,filename)));
                     }}
@@ -717,8 +730,7 @@ public class MainActivity extends Activity {
     private String toEnglishDigits(String s) {
         return s.replace('۰','0').replace('۱','1').replace('۲','2').replace('۳','3')
                 .replace('۴','4').replace('۵','5').replace('۶','6').replace('۷','7')
-                .replace('۸','8').replace('۹','9').replace('٠','0').replace('١','1')
-                .replace('٢','2').replace('٣','3').replace('٤','4').replace('٥','5')
+                .replace('۸','8').replace('۹','9').replace('٠','0').replace('١','1')                .replace('٢','2').replace('٣','3').replace('٤','4').replace('٥','5')
                 .replace('٦','6').replace('٧','7').replace('٨','8').replace('٩','9');
     }
 
@@ -897,8 +909,7 @@ public class MainActivity extends Activity {
                     byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
                 }
                 android.database.sqlite.SQLiteDatabase check=android.database.sqlite.SQLiteDatabase.openDatabase(temp.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
-                try {
-                    try(Cursor c=check.rawQuery("PRAGMA integrity_check",null)) {
+                try {                    try(Cursor c=check.rawQuery("PRAGMA integrity_check",null)) {
                         if(!c.moveToFirst() || !"ok".equals(c.getString(0))) throw new java.io.IOException("فایل معتبر نیست");
                     }
                     try(Cursor c=check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('members','loans','transactions')",null)) {
@@ -1077,8 +1088,7 @@ public class MainActivity extends Activity {
         long members=0, active=0, loans=0, open=0, principal=0, deposits=0, withdrawals=0, received=0, paid=0, repayments=0;
         try(Cursor c=db.getMembers("")) {
             while(c.moveToNext()) { members++; if(c.getInt(5)==1) active++; }
-        }
-        try(Cursor c=db.reportLoans(-1)) {
+        }        try(Cursor c=db.reportLoans(-1)) {
             while(c.moveToNext()) { loans++; principal+=c.getLong(2); if("ACTIVE".equals(c.getString(5))) open++; }
         }
         try(Cursor c=db.reportTransactions(-1)) {
@@ -1257,8 +1267,7 @@ public class MainActivity extends Activity {
                     i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_TEXT,reportText);
                     startActivity(android.content.Intent.createChooser(i,"ارسال گزارش"));
                 }).show();
-        }
-    }
+        }    }
     private void showEmergency() {
         base("وام‌های اضطراری");
         body.addView(text("دفتر ثبت انتقال امتیاز صندوق به بانک؛ صرفاً جهت یادداشت و گزارش، بدون تغییر موجودی یا تسهیلات عادی.",16,ink,false));
