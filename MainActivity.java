@@ -141,7 +141,9 @@ public class MainActivity extends Activity {
 
     private Button button(String s, Runnable action) {
         Button b = new Button(this); b.setText(s); b.setTextColor(Color.WHITE);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(teal));
+        b.setAllCaps(false); b.setBackgroundTintList(null);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), panel(Color.rgb(0,128,133),14), null));
+        b.setMinHeight(dp(48)); b.setElevation(dp(1));
         b.setOnClickListener(v -> action.run());
         return b;
     }
@@ -151,24 +153,32 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
         d.setColor(color); d.setCornerRadius(dp(radius)); return d;
     }
+    private android.graphics.drawable.GradientDrawable gradient(int start,int end,int radius) {
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{start,end});
+        d.setCornerRadius(dp(radius)); return d;
+    }
     private void base(String title) {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setBackgroundColor(Color.rgb(244,247,251));
         TextView header = text(title, 23, Color.WHITE, true);
-        header.setBackgroundColor(navy); header.setPadding(dp(20),dp(20),dp(20),dp(20));
+        header.setBackground(gradient(navy,Color.rgb(24,62,81),0)); header.setPadding(dp(20),dp(20),dp(20),dp(20));
         root.addView(header);
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
         body = new LinearLayout(this); body.setPadding(dp(16),dp(16),dp(16),dp(24));
         body.setOrientation(LinearLayout.VERTICAL); scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav = new LinearLayout(this); nav.setBackgroundColor(navy);
-        nav.setGravity(Gravity.CENTER); nav.setPadding(dp(4),dp(6),dp(4),dp(6));
+        nav.setGravity(Gravity.CENTER); nav.setPadding(dp(4),dp(6),dp(4),dp(6)); nav.setElevation(dp(8));
         String[] labels={"خانه","اعضا","تسهیلات","تراکنش"};
         Runnable[] actions={this::showDashboard,this::showMembers,this::showLoans,this::showTransactions};
         for(int i=0;i<labels.length;i++){
             TextView t=text(labels[i],14,Color.WHITE,true); t.setGravity(Gravity.CENTER);
-            t.setPadding(0,dp(12),0,dp(12)); final Runnable action=actions[i];
+            t.setPadding(0,dp(12),0,dp(12));
+            boolean selected=(i==0 && title.equals("صندوق مهر و همبستگی قشم")) || (i==1 && title.equals("اعضا")) || (i==2 && title.equals("فهرست تسهیلات")) || (i==3 && title.equals("گردش تراکنش‌ها"));
+            if(selected) { t.setBackground(panel(Color.rgb(0,115,123),12)); t.setTextColor(Color.WHITE); }
+            else t.setTextColor(Color.rgb(191,211,222));
+            final Runnable action=actions[i];
             t.setOnClickListener(v->action.run()); nav.addView(t,new LinearLayout.LayoutParams(0,-2,1));
         }
         root.addView(nav); setContentView(root);
@@ -183,7 +193,10 @@ public class MainActivity extends Activity {
     }
     private void actionTile(String label, Runnable action) {
         TextView t=text(label,17,navy,true); t.setBackground(panel(Color.WHITE,14));
-        t.setPadding(dp(18),dp(17),dp(18),dp(17)); t.setElevation(dp(1));
+        t.setPadding(dp(18),dp(17),dp(18),dp(17)); t.setElevation(dp(2));
+        android.graphics.drawable.GradientDrawable tile=panel(Color.WHITE,14); tile.setStroke(dp(1),Color.rgb(215,230,233));
+        t.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2200A8A8),tile,null));
+        t.setCompoundDrawablesWithIntrinsicBounds(0,0,android.R.drawable.ic_menu_more,0); t.setCompoundDrawablePadding(dp(10));
         t.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
         lp.setMargins(0,0,0,dp(10)); body.addView(t,lp);
@@ -193,7 +206,8 @@ public class MainActivity extends Activity {
         LinearLayout hero=new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER);
-        hero.setBackground(panel(navy,24));
+        hero.setBackground(gradient(navy,Color.rgb(0,112,119),24));
+        hero.setElevation(dp(3));
         hero.setPadding(dp(18),dp(20),dp(18),dp(20));
         int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
         if(logoId!=0){
@@ -231,7 +245,7 @@ public class MainActivity extends Activity {
     private void dashboardStat(LinearLayout parent,String label,String value,Runnable action) {
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(panel(Color.WHITE,18));
+        tile.setBackground(gradient(Color.WHITE,Color.rgb(225,246,244),18));
         tile.setPadding(dp(12),dp(12),dp(12),dp(12));
         tile.setElevation(dp(2));
         tile.addView(text(label,14,ink,false));
