@@ -407,13 +407,43 @@ public class MainActivity extends Activity {
         finance.setOnClickListener(v->showReports());
         LinearLayout.LayoutParams financeLp=new LinearLayout.LayoutParams(-1,-2);
         financeLp.setMargins(0,dp(8),0,dp(10)); body.addView(finance,financeLp);
-        body.addView(text("نمای کلی صندوق",20,navy,true));
-        LinearLayout stats=new LinearLayout(this);
-        stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        body.addView(stats);
-        dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
-        dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
+        body.addView(text("خدمات صندوق",20,navy,true));
+        homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
+            "ثبت تسهیلات","فهرست تسهیلات","وام اضطراری و انتقال امتیاز","گزارش اعضا و صندوق",
+            "پشتیبان‌گیری و بازیابی","تنظیمات کارمزد و رمز"},
+            new String[]{"♟","＋","⇄","≡","٪","▣","⇆","▤","☁","⚙"},
+            new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
+                this::showLoan,this::showLoans,this::showEmergency,this::showReports,this::showBackup,this::showSettings});
+    }
 
+    private void homeGrid(String[] labels,String[] symbols,Runnable[] actions) {
+        LinearLayout row=null;
+        for(int i=0;i<labels.length;i++) {
+            if(i%2==0) {
+                row=new LinearLayout(this);
+                row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                body.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            }
+            LinearLayout tile=new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(dp(6),dp(10),dp(6),dp(10));
+            tile.setMinimumHeight(dp(112));
+            tile.setBackground(panel(Color.WHITE,18));
+            tile.setElevation(dp(2));
+            TextView icon=text(symbols[i],26,Color.WHITE,true);
+            icon.setGravity(Gravity.CENTER);
+            icon.setBackground(panel(i%2==0?mid:accentDark,16));
+            tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            TextView name=text(labels[i],15,navy,true);
+            name.setGravity(Gravity.CENTER);
+            name.setPadding(0,dp(6),0,0);
+            tile.addView(name);
+            Runnable action=actions[i];
+            tile.setOnClickListener(v->action.run());
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+            lp.setMargins(dp(4),dp(4),dp(4),dp(8)); row.addView(tile,lp);
+        }
     }
 
     private void addHomeFinanceCard(String title,String line1,String line2,String line3) {
