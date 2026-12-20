@@ -363,8 +363,8 @@ public class MainActivity extends Activity {
             try(Cursor c=db.reportLoans(id)) {
                 while(c.moveToNext()) {
                     count++; total+=c.getLong(2);
-                    body.addView(text("مبلغ: "+money(c.getLong(2)/10)+" تومان\\nتاریخ: "+c.getString(4)
-                        +"\\nتعداد اقساط: "+c.getInt(3)+" | کارمزد: "+c.getDouble(6)+"٪\\nوضعیت: "+c.getString(5),15,ink,true));
+                    body.addView(text("مبلغ: "+money(c.getLong(2)/10)+" تومان\nتاریخ: "+c.getString(4)
+                        +"\nتعداد اقساط: "+c.getInt(3)+" | کارمزد: "+c.getDouble(6)+"٪\nوضعیت: "+c.getString(5),15,ink,true));
                 }
             }
         } else {
@@ -376,8 +376,8 @@ public class MainActivity extends Activity {
                         "دریافت".equals(kind)&&"پرداخت قسط تسهیلات".equals(cat);
                     if(!match) continue;
                     count++; total+=c.getLong(4);
-                    body.addView(text("مبلغ: "+money(c.getLong(4)/10)+" تومان\\nتاریخ: "+c.getString(5)
-                        +"\\nتوضیحات: "+(c.getString(6)==null?"":c.getString(6)),15,ink,true));
+                    body.addView(text("مبلغ: "+money(c.getLong(4)/10)+" تومان\nتاریخ: "+c.getString(5)
+                        +"\nتوضیحات: "+(c.getString(6)==null?"":c.getString(6)),15,ink,true));
                     long tid=c.getLong(7);
                     try(Cursor r=db.receipt(tid)) { if(r.moveToFirst()) {
                         String filename=r.getString(0);
