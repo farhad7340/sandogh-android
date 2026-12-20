@@ -1275,7 +1275,8 @@ public class MainActivity extends Activity {
                     try { db.saveReceipt(result,pendingReceiptName,pendingReceipt); }
                     catch(Exception ex) { toast("تراکنش ثبت شد ولی ذخیره رسید ناموفق بود."); return; }
                 }
-                toast("تراکنش با موفقیت ثبت شد."); if(preset>=0) showMembers(); else showTransactions();
+                toast("تراکنش با موفقیت ثبت شد.");
+                showTransaction(-1, false);
             }
             else toast("ثبت تراکنش انجام نشد.");
         }));
