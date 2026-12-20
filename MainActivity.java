@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
     }
     private void showDashboard() {
         base("داشبورد صندوق");
-        TextView hero=text("صندوق مهر و همبستگی قشم\\nمدیریت مالی و اعضا",21,Color.WHITE,true);
+        TextView hero=text("صندوق مهر و همبستگی قشم\nمدیریت مالی و اعضا",21,Color.WHITE,true);
         hero.setBackground(panel(navy,22)); hero.setPadding(dp(20),dp(24),dp(20),dp(24));
         body.addView(hero); body.addView(text("نمای کلی صندوق",18,navy,true));
         card("اعضای فعال",String.valueOf(db.getMemberCount()));
