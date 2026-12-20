@@ -176,6 +176,29 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Configure persistent signing explicitly
+        run: |
+          set -eux
+          cp "$HOME/.android/debug.keystore" "$PROJECT_DIR/app/fund-signing.jks"
+          cat >> "$PROJECT_DIR/app/build.gradle" <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  fundStable {
+                      storeFile file("fund-signing.jks")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.fundStable
+                  }
+              }
+          }
+          GRADLE
+
       - name: Build APK
         run: |
           set -eux
