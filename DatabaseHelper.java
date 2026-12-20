@@ -207,4 +207,31 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "SELECT t.id,m.first_name,m.last_name,t.kind,t.category,t.amount_rial,t.happened_at " +
                 "FROM transactions t JOIN members m ON m.id=t.member_id ORDER BY t.id DESC", null);
     }
+
+    public boolean updateMember(long id,String national,String first,String last,String mobile) {
+        ContentValues v=new ContentValues();
+        v.put("national_id",national); v.put("first_name",first); v.put("last_name",last);
+        v.put("mobile",mobile); v.put("updated_at",now());
+        try { return getWritableDatabase().update("members",v,"id=?",new String[]{String.valueOf(id)})==1; }
+        catch(android.database.sqlite.SQLiteException e) { return false; }
+    }
+    public boolean setMemberActive(long id,boolean active) {
+        ContentValues v=new ContentValues(); v.put("active",active?1:0); v.put("updated_at",now());
+        return getWritableDatabase().update("members",v,"id=?",new String[]{String.valueOf(id)})==1;
+    }
+    public boolean deleteMember(long id) {
+        SQLiteDatabase d=getWritableDatabase(); String[] args={String.valueOf(id)};
+        d.beginTransaction();
+        try {
+            for(String table:new String[]{"transactions","loans"}) {
+                try(Cursor c=d.rawQuery("SELECT COUNT(*) FROM "+table+" WHERE member_id=?",args)) {
+                    if(c.moveToFirst() && c.getLong(0)>0) return false;
+                }
+            }
+            d.delete("contribution_rates","member_id=?",args);
+            boolean ok=d.delete("members","id=?",args)==1;
+            if(ok) d.setTransactionSuccessful();
+            return ok;
+        } finally { d.endTransaction(); }
+    }
 }
