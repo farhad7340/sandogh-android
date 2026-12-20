@@ -347,9 +347,35 @@ public class MainActivity extends Activity {
         int d=diff<186?diff%31+1:(diff-186)%30+1;
         return days[now.get(java.util.Calendar.DAY_OF_WEEK)-1]+"  |  "+faDigits(jy)+"/"+faDigits(m)+"/"+faDigits(d);
     }
+    // Decorative background for the home screen only.
+    private static class DashboardWaves extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect b=getBounds();
+            float w=b.width(), h=b.height();
+            if(w<=0 || h<=0) return;
+            canvas.save(); canvas.translate(b.left,b.top);
+            paint.setShader(new android.graphics.LinearGradient(0,0,w,h,
+                0xff101d35,0xff203d61,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,w,h,paint); paint.setShader(null);
+            for(int i=0;i<5;i++) {
+                float y=h*(0.12f+i*0.19f);
+                android.graphics.Path p=new android.graphics.Path();
+                p.moveTo(0,y);
+                p.cubicTo(w*.28f,y-h*.09f,w*.65f,y+h*.09f,w,y-h*.04f);
+                p.lineTo(w,y+h*.08f); p.cubicTo(w*.65f,y+h*.20f,w*.28f,y+h*.02f,0,y+h*.12f); p.close();
+                paint.setColor(i%2==0?0x304d8eb4:0x202ba7a0); canvas.drawPath(p,paint);
+            }
+            paint.setColor(Color.WHITE); canvas.restore();
+        }
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+    }
+
     private void showDashboard() {
         base("صندوق مهر و همبستگی قشم");
-        body.setBackgroundColor(pale);
+        body.setBackground(new DashboardWaves());
         body.setPadding(dp(12),dp(10),dp(12),dp(20));
         LinearLayout brand=new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
@@ -417,7 +443,7 @@ public class MainActivity extends Activity {
         body.addView(stats);
         dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
         dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
-        body.addView(text("خدمات صندوق",20,ink,true));
+        body.addView(text("خدمات صندوق",20,Color.WHITE,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
             "ثبت تسهیلات","فهرست تسهیلات","وام اضطراری و انتقال امتیاز","گزارش اعضا و صندوق",
             "پشتیبان‌گیری و بازیابی","تنظیمات کارمزد و رمز"},
