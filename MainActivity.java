@@ -774,8 +774,8 @@ public class MainActivity extends Activity {
     private void showTransaction() { showTransaction(-1, false); }
     private void showTransaction(long preset, boolean withdrawal) {
         pendingReceipt=null; pendingReceiptName=null;
-        base("ثبت تراکنش");
-        body.addView(text("ثبت دریافت یا پرداخت", 19, navy, true));
+        base(preset>=0 ? (withdrawal?"ثبت برداشت از سپرده":"ثبت واریز به سپرده") : "ثبت تراکنش");
+        body.addView(text(preset>=0 ? (withdrawal?"برداشت از سپرده عضو":"واریز سهم عضویت ماهانه") : "ثبت دریافت یا پرداخت", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
         Spinner kind = new Spinner(this);
@@ -789,6 +789,7 @@ public class MainActivity extends Activity {
         ArrayAdapter<String> ca = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, categories);
         ca.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         category.setAdapter(ca); body.addView(category); if(withdrawal) category.setSelection(3);
+        if(preset>=0) { kind.setEnabled(false); category.setEnabled(false); }
         if(preset>=0) selectMember(member,preset);
         EditText value = field("مبلغ به تومان", InputType.TYPE_CLASS_NUMBER);
         EditText date = field("تاریخ تراکنش (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
@@ -810,7 +811,7 @@ public class MainActivity extends Activity {
                     try { db.saveReceipt(result,pendingReceiptName,pendingReceipt); }
                     catch(Exception ex) { toast("تراکنش ثبت شد ولی ذخیره رسید ناموفق بود."); return; }
                 }
-                toast("تراکنش با موفقیت ثبت شد."); showTransactions();
+                toast("تراکنش با موفقیت ثبت شد."); if(preset>=0) showMembers(); else showTransactions();
             }
             else toast("ثبت تراکنش انجام نشد.");
         }));
