@@ -467,11 +467,14 @@ public class MainActivity extends Activity {
         metrics.setPadding(dp(4),dp(6),dp(4),dp(6));
         body.addView(metrics);
         metricPair(metrics,"مانده اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
-        metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"سهم عضویت وصول‌شده",deposits/10);
-        metricPair(metrics,"اقساط وصول‌شده",repayments/10,"مجموع تسهیلات",principal/10);
+        metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"اقساط وصول‌شده",repayments/10);
+        metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,"تعداد کل تسهیلات پرداختی",loanCount,true,false);
         long emergencyCount=0;
         try(Cursor c=db.emergencyRecords()) { emergencyCount=c.getCount(); }
-        metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"وام اضطراری و انتقال امتیاز",emergencyCount,false);
+        metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,"مجموع وام‌های اضطراری پرداختی",0,false,true);
+        // Emergency records currently store points only, not cash amounts.
+        TextView emergencyNotice=text("مبلغ وام اضطراری ثبت نشده؛ سوابق فعلی فقط امتیاز را ثبت می‌کنند.",12,ink,false);
+        emergencyNotice.setGravity(Gravity.CENTER); metrics.addView(emergencyNotice);
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.addView(stats);
@@ -488,6 +491,9 @@ public class MainActivity extends Activity {
 
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean money) {
+        metricPair(parent,a,av,b,bv,money,money);
+    }
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean moneyA,boolean moneyB) {
         LinearLayout row=new LinearLayout(this);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
@@ -498,8 +504,8 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(8),dp(8),dp(8),dp(8));
             tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
-            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); tile.addView(ml);
-            TextView mv=text(faNumber(values[i])+(money?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv);
+            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(true); ml.setEllipsize(android.text.TextUtils.TruncateAt.END); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
             lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
         }
