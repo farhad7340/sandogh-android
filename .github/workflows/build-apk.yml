@@ -1,3 +1,4 @@
+# Build the latest dashboard theme and publish a direct APK asset.
 name: Build Sandogh Android APK
 
 on:
