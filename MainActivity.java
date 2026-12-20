@@ -312,8 +312,7 @@ public class MainActivity extends Activity {
         addDrawerItem(items,"ثبت تراکنش","↔",this::showTransaction);
         addDrawerItem(items,"گردش تراکنش‌ها","≡",this::showTransactions);
         addDrawerItem(items,"گزارش اعضا و صندوق","▦",this::showReports);
-        addDrawerItem(items,"پشتیبان‌گیری و بازیابی","☁",this::showBackup);
-        addDrawerItem(items,"تنظیمات کارمزد و رمز","⚙",this::showSettings);
+        addDrawerItem(items,"تنظیمات","⚙",this::showSettings);
         menuScroll.addView(items);
         drawer.addView(menuScroll,new LinearLayout.LayoutParams(-1,0,1));
         drawerWindow=new android.widget.PopupWindow(drawer,(int)(getResources().getDisplayMetrics().widthPixels*0.82),-1,true);
@@ -499,10 +498,10 @@ public class MainActivity extends Activity {
         body.addView(text("خدمات صندوق",20,Color.WHITE,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
             "ثبت تسهیلات","فهرست تسهیلات","ثبت وام اضطراری","گزارش اعضا و صندوق",
-            "پشتیبان‌گیری و بازیابی","تنظیمات کارمزد و رمز"},
-            new String[]{"♟","＋","⇄","≡","٪","▣","⇆","▤","☁","⚙"},
+            "تنظیمات"},
+            new String[]{"♟","＋","⇄","≡","٪","▣","⇆","▤","⚙"},
             new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
-                this::showLoan,this::showLoans,this::showEmergency,this::showReports,this::showBackup,this::showSettings});
+                this::showLoan,this::showLoans,this::showEmergency,this::showReports,this::showSettings});
     }
 
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
@@ -644,7 +643,8 @@ public class MainActivity extends Activity {
     }
 
     private void showSettings() {
-        base("تنظیمات صندوق");
+        base("تنظیمات");
+        body.addView(button("پشتیبان‌گیری و بازیابی",this::showBackup));
         body.addView(button(prefs.getBoolean("pin_disabled",false) ? "فعال کردن رمز ورود" : "غیرفعال کردن رمز ورود", () -> {
             if(prefs.getBoolean("pin_disabled",false)) {
                 prefs.edit().remove("pin_disabled").remove("pin_hash").remove("pin_salt").putBoolean("fingerprint",false).apply();
