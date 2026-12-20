@@ -73,10 +73,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return getReadableDatabase().rawQuery("SELECT filename,data FROM receipts WHERE transaction_id=?",new String[]{String.valueOf(id)});
     }
     public Cursor reportTransactions(long member) {
-        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,t.kind,t.category,t.amount_rial,t.happened_at,t.note,t.id FROM transactions t JOIN members m ON m.id=t.member_id WHERE (?=-1 OR t.member_id=?) ORDER BY t.happened_at,t.id",new String[]{String.valueOf(member),String.valueOf(member)});
+        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,t.kind,t.category,t.amount_rial,t.happened_at,t.note,t.id FROM transactions t JOIN members m ON m.id=t.member_id WHERE (CAST(? AS INTEGER) < 0 OR t.member_id=?) ORDER BY t.happened_at,t.id",new String[]{String.valueOf(member),String.valueOf(member)});
     }
     public Cursor reportLoans(long member) {
-        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,l.principal_rial,l.installment_count,l.paid_at,l.status,l.fee_percent FROM loans l JOIN members m ON m.id=l.member_id WHERE (?=-1 OR l.member_id=?) ORDER BY l.paid_at",new String[]{String.valueOf(member),String.valueOf(member)});
+        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,l.principal_rial,l.installment_count,l.paid_at,l.status,l.fee_percent FROM loans l JOIN members m ON m.id=l.member_id WHERE (CAST(? AS INTEGER) < 0 OR l.member_id=?) ORDER BY l.paid_at",new String[]{String.valueOf(member),String.valueOf(member)});
     }
 
     private String now() { return java.time.Instant.now().toString(); }
