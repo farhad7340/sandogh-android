@@ -28,8 +28,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private final int navy = Color.rgb(16, 29, 53);
-    private final int teal = Color.rgb(22, 184, 176);
-    private final int pale = Color.rgb(241, 246, 249);
+    private final int teal = Color.rgb(0, 157, 165);
+    private final int pale = Color.rgb(229, 239, 247);
     private final int ink = Color.rgb(31, 45, 61);
 
     private DatabaseHelper db;
@@ -175,10 +175,9 @@ public class MainActivity extends Activity {
         currentPage=title;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackgroundColor(Color.rgb(244,247,251));
+        root.setBackgroundColor(Color.rgb(229,239,247));
         TextView header = text(title, 23, Color.WHITE, true);
-        header.setBackground(gradient(navy,Color.rgb(24,62,81),0)); header.setPadding(dp(20),dp(20),dp(20),dp(20));        root.addView(header);
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
+        header.setBackground(gradient(navy,Color.rgb(0,105,125),0)); header.setPadding(dp(20),dp(20),dp(20),dp(20));        root.addView(header);        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
         body = new LinearLayout(this); body.setPadding(dp(16),dp(16),dp(16),dp(24));
         body.setOrientation(LinearLayout.VERTICAL); scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
@@ -209,17 +208,17 @@ public class MainActivity extends Activity {
         LinearLayout tile=new LinearLayout(this);
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(12),dp(10),dp(12),dp(10));
-        android.graphics.drawable.GradientDrawable bg=panel(Color.WHITE,18);
-        bg.setStroke(dp(1),Color.rgb(218,231,236));
+        android.graphics.drawable.GradientDrawable bg=panel(Color.rgb(247,251,253),18);
+        bg.setStroke(dp(1),Color.rgb(190,216,229));
         tile.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2200A8A8),bg,null));
         tile.setElevation(dp(2));
-        String symbol="‹"; int color=Color.rgb(0,128,133);
-        if(label.contains("عضو")) {symbol="♟"; color=Color.rgb(36,123,170);}
-        else if(label.contains("تسهیلات") || label.contains("وام")) {symbol="٪"; color=Color.rgb(108,75,171);}
-        else if(label.contains("تراکنش")) {symbol="⇄"; color=Color.rgb(0,140,130);}
-        else if(label.contains("گزارش")) {symbol="▤"; color=Color.rgb(32,115,169);}
-        else if(label.contains("پشتیبان")) {symbol="☁"; color=Color.rgb(0,120,143);}
-        else if(label.contains("تنظیم")) {symbol="⚙"; color=Color.rgb(91,106,123);}
+        String symbol="‹"; int color=Color.rgb(0,137,150);
+        if(label.contains("عضو")) {symbol="♟"; color=Color.rgb(20,83,125);}
+        else if(label.contains("تسهیلات") || label.contains("وام")) {symbol="٪"; color=Color.rgb(0,117,145);}
+        else if(label.contains("تراکنش")) {symbol="⇄"; color=Color.rgb(0,145,137);}
+        else if(label.contains("گزارش")) {symbol="▤"; color=Color.rgb(24,103,145);}
+        else if(label.contains("پشتیبان")) {symbol="☁"; color=Color.rgb(0,128,145);}
+        else if(label.contains("تنظیم")) {symbol="⚙"; color=Color.rgb(35,62,91);}
         TextView icon=text(symbol,25,Color.WHITE,true);
         icon.setGravity(Gravity.CENTER); icon.setBackground(panel(color,14));
         tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -357,8 +356,7 @@ public class MainActivity extends Activity {
             .setNegativeButton("انصراف", null).setPositiveButton("ذخیره", (d,w) -> {
                 String p = next.getText().toString();
                 if (!checkPin(old.getText().toString()) || p.length()<4 || !p.equals(again.getText().toString())) { toast("رمزها را بررسی کنید."); return; }
-                savePin(p); toast("رمز تغییر کرد.");
-            }).show();
+                savePin(p); toast("رمز تغییر کرد.");            }).show();
     }
     private void showSettings() {
         base("تنظیمات صندوق");
@@ -537,8 +535,7 @@ public class MainActivity extends Activity {
                 while(c.moveToNext()) {
                     if(!"دریافت".equals(c.getString(2)) || !"پرداخت قسط تسهیلات".equals(c.getString(3))) continue;
                     total+=c.getLong(4);
-                    body.addView(text("پرداخت: "+money(c.getLong(4)/10)+" تومان\nتاریخ: "+c.getString(5),15,ink,false));
-                }
+                    body.addView(text("پرداخت: "+money(c.getLong(4)/10)+" تومان\nتاریخ: "+c.getString(5),15,ink,false));                }
             }
         } else {
             try(Cursor c=db.reportTransactions(id)) {
@@ -717,8 +714,7 @@ public class MainActivity extends Activity {
         EditText effective = field("تاریخ اجرای مبلغ جدید (مثلاً ۱۴۰۵/۱۰/۰۱)", InputType.TYPE_CLASS_TEXT);
         body.addView(text("مبلغ جدید از تاریخ تعیین‌شده معتبر است. سوابق قبلی حذف یا بازنویسی نمی‌شوند.", 14, ink, false));
         body.addView(button("ثبت تغییر مبلغ", () -> {
-            long value = amount(newAmount);
-            String date = toEnglishDigits(effective.getText().toString().trim());
+            long value = amount(newAmount);            String date = toEnglishDigits(effective.getText().toString().trim());
             if (value <= 0) { toast("مبلغ جدید باید بیشتر از صفر باشد."); return; }
             if (!validDate(date)) { toast("تاریخ را به شکل سال/ماه/روز وارد کنید."); return; }
             if (db.addContributionRate(memberId, value, date)) {
@@ -897,8 +893,7 @@ public class MainActivity extends Activity {
                 if(request==45) { pendingDocument=out.toByteArray(); pendingDocumentName=name; if(documentLabel!=null) documentLabel.setText("پیوست: "+name); }
                 else { pendingReceipt=out.toByteArray(); pendingReceiptName=name; if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name); }
             } else if(request==42) {
-                try(Cursor c=documentExportType==null ? db.receipt(receiptToExport) : db.document(documentExportType,receiptToExport)) {
-                    if(!c.moveToFirst()) throw new java.io.IOException("رسید پیدا نشد");
+                try(Cursor c=documentExportType==null ? db.receipt(receiptToExport) : db.document(documentExportType,receiptToExport)) {                    if(!c.moveToFirst()) throw new java.io.IOException("رسید پیدا نشد");
                     try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)) { out.write(c.getBlob(1)); }
                 }
                 toast("رسید ذخیره شد.");
@@ -1077,8 +1072,7 @@ public class MainActivity extends Activity {
         String digits="۰۱۲۳۴۵۶۷۸۹"; StringBuilder b=new StringBuilder();
         for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
         return b.toString();
-    }
-    private String faNumber(long n) {
+    }    private String faNumber(long n) {
         String v=String.format(Locale.US,"%,d",n).replace(',', '٬');
         String digits="۰۱۲۳۴۵۶۷۸۹"; StringBuilder b=new StringBuilder();
         for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
@@ -1257,8 +1251,7 @@ public class MainActivity extends Activity {
             if(phone==null || phone.trim().isEmpty()){toast("شماره موبایل ثبت نشده است.");return;}
             android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,
                 android.net.Uri.fromParts("smsto",phone,null));
-            i.putExtra("sms_body",out.toString());
-            try { startActivity(i); } catch(Exception e){toast("برنامه پیامک پیدا نشد.");}
+            i.putExtra("sms_body",out.toString());            try { startActivity(i); } catch(Exception e){toast("برنامه پیامک پیدا نشد.");}
         } else {
             final String reportText=out.toString();
             new AlertDialog.Builder(this).setTitle("گزارش").setMessage(reportText)
