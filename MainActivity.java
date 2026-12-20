@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this, fundFile());
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
-        if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showFunds(); }
+        if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showDashboard(); }
         else if (prefs.contains("pin_hash")) lockScreen(false);
         else lockScreen(true);
     }
@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if(!unlocked) { super.onBackPressed(); return; }
         switch(currentPage) {
-            case "صفحه اصلی صندوق": showFunds(); break; case "مدیریت صندوق‌ها": super.onBackPressed(); break; case "صندوق من": super.onBackPressed(); break;
+            case "صفحه اصلی صندوق": super.onBackPressed(); break; case "مدیریت صندوق‌ها": super.onBackPressed(); break; case "صندوق من": super.onBackPressed(); break;
             case "ثبت وام اضطراری": showEmergency(); break;
             case "ثبت عضو جدید": showMembers(); break;
             case "ثبت تسهیلات": showLoans(); break;
@@ -362,7 +362,6 @@ public class MainActivity extends Activity {
         items.setOrientation(LinearLayout.VERTICAL);
         items.setPadding(dp(10),dp(10),dp(10),dp(14));
         addDrawerItem(items,"صفحه اصلی","⌂",this::showDashboard);
-        addDrawerItem(items,"انتخاب و مدیریت صندوق‌ها","▣",this::showFunds);
         addDrawerItem(items,"اعضا","♟",this::showMembers);
         addDrawerItem(items,"ثبت عضو جدید","＋",this::showAddMember);
         addDrawerItem(items,"ثبت تسهیلات","٪",this::showLoan);
@@ -516,7 +515,7 @@ public class MainActivity extends Activity {
         brandTitle.setGravity(Gravity.CENTER);
         brand.addView(brandTitle);
         body.addView(brand,new LinearLayout.LayoutParams(-1,-2));
-        TextView date=text(todayPersian(),15,ink,true);
+        TextView date=text(todayPersian(),21,ink,true);
         date.setGravity(Gravity.CENTER);
         date.setBackground(panel(light,14));
         date.setPadding(0,dp(6),0,dp(6));
@@ -548,7 +547,8 @@ public class MainActivity extends Activity {
         TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true); summaryTitle.setGravity(Gravity.CENTER); summary.addView(summaryTitle);
         TextView balance=text("مانده فعلی\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
         balance.setBackground(gradient(0xff087f8c,0xff149eae,16));
-        balance.setPadding(dp(14),dp(12),dp(14),dp(12));
+        balance.setPadding(dp(4),dp(6),dp(4),dp(6));
+        if(android.os.Build.VERSION.SDK_INT>=26) balance.setAutoSizeTextTypeUniformWithConfiguration(16,23,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         balance.setGravity(Gravity.CENTER); summary.addView(balance);
         body.addView(summary);
         LinearLayout metrics=new LinearLayout(this);
@@ -589,13 +589,13 @@ public class MainActivity extends Activity {
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(4),dp(4),dp(4),dp(4));
+            tile.setPadding(dp(2),dp(3),dp(2),dp(3));
             tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
             TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
             TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(90),1);
-            lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
+            lp.setMargins(dp(2),dp(3),dp(2),dp(3)); row.addView(tile,lp);
         }
     }
 
@@ -640,7 +640,7 @@ public class MainActivity extends Activity {
                 tile.setOnClickListener(v->action.run());
             } else { tile.setVisibility(View.INVISIBLE); }
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
-            lp.setMargins(dp(3),dp(4),dp(3),dp(4)); row.addView(tile,lp);
+            lp.setMargins(dp(2),dp(3),dp(2),dp(3)); row.addView(tile,lp);
         }
     }
 
