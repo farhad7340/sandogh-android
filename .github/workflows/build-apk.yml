@@ -101,6 +101,37 @@ jobs:
           tree.write(p,encoding='utf-8',xml_declaration=True)
           PY
 
+      - name: Create full-bleed launcher icon
+        run: |
+          set -eux
+          python3 -m pip install --user Pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image, ImageOps
+          import xml.etree.ElementTree as ET
+          project=os.environ['PROJECT_DIR']
+          res=os.path.join(project,'app/src/main/res')
+          src=Image.open('fund_logo.webp').convert('RGB')
+          icon=ImageOps.fit(src,(432,432),method=Image.Resampling.LANCZOS,centering=(0.5,0.5))
+          os.makedirs(os.path.join(res,'drawable-nodpi'),exist_ok=True)
+          icon.save(os.path.join(res,'drawable-nodpi','fund_launcher.png'))
+          folder=os.path.join(res,'mipmap-anydpi-v26')
+          os.makedirs(folder,exist_ok=True)
+          xml='''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+          <background android:drawable="@drawable/fund_launcher"/>
+          <foreground android:drawable="@android:color/transparent"/>
+          </adaptive-icon>'''
+          open(os.path.join(folder,'fund_launcher_adaptive.xml'),'w').write(xml)
+          p=os.path.join(project,'app/src/main/AndroidManifest.xml')
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          tree=ET.parse(p)
+          app=tree.getroot().find('application')
+          app.set('{'+ns+'}icon','@mipmap/fund_launcher_adaptive')
+          app.set('{'+ns+'}roundIcon','@mipmap/fund_launcher_adaptive')
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
+
       - name: Verify Java files
         run: |
           set -eux
