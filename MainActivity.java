@@ -1145,39 +1145,62 @@ public class MainActivity extends Activity {
                     try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)) { out.write(c.getBlob(1)); }
                 }
                 toast("رسید ذخیره شد.");
-            } else if(request==44) {                java.io.File temp=new java.io.File(getCacheDir(),"restore-check.db");
+            } else if(request==44) {
+                // Validate the selected backup before asking for final confirmation.
+                java.io.File temp=new java.io.File(getCacheDir(),"restore-check.db");
                 try(java.io.InputStream in=getContentResolver().openInputStream(uri);
                     java.io.OutputStream out=new java.io.FileOutputStream(temp)) {
-                    byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
+                    byte[] buf=new byte[8192]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
                 }
                 android.database.sqlite.SQLiteDatabase check=android.database.sqlite.SQLiteDatabase.openDatabase(temp.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
-                try {                    try(Cursor c=check.rawQuery("PRAGMA integrity_check",null)) {
+                try {
+                    try(Cursor c=check.rawQuery("PRAGMA integrity_check",null)) {
                         if(!c.moveToFirst() || !"ok".equals(c.getString(0))) throw new java.io.IOException("فایل معتبر نیست");
                     }
                     try(Cursor c=check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('members','loans','transactions')",null)) {
                         if(c.getCount()!=3) throw new java.io.IOException("نسخه پشتیبان معتبر نیست");
                     }
-                    if(check.getVersion()>5) throw new java.io.IOException("نسخه برنامه قدیمی است");
+                    if(check.getVersion()>5 || check.getVersion()<1) throw new java.io.IOException("نسخه برنامه سازگار نیست");
                 } finally { check.close(); }
-                db.close();
-                java.io.File target=getDatabasePath("sandogh_local.db");
-                java.io.File old=new java.io.File(target.getPath()+".previous");
-                if(old.exists()) old.delete();
-                if(target.exists() && !target.renameTo(old)) throw new java.io.IOException("خطا در نگهداری نسخه قبلی");
-                try(java.io.InputStream in=new java.io.FileInputStream(temp);
-                    java.io.OutputStream out=new java.io.FileOutputStream(target)) {
-                    byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
-                } catch(Exception ex) { target.delete(); old.renameTo(target); throw ex; }
-                temp.delete(); db=new DatabaseHelper(this); toast("بازیابی انجام شد."); showDashboard();
+                new AlertDialog.Builder(this).setTitle("تأیید نهایی بازیابی")
+                    .setMessage("فایل معتبر است. اطلاعات فعلی با اطلاعات این نسخه جایگزین می‌شود. ادامه می‌دهید؟")
+                    .setNegativeButton("انصراف",(d,w)->temp.delete())
+                    .setPositiveButton("بازیابی",(d,w)->{
+                        try { restoreCheckedBackup(temp); }
+                        catch(Exception ex) { toast("خطای بازیابی: "+ex.getMessage()); }
+                    }).show();
             } else if(request==43) {
+                // Close SQLite before copying so committed changes are checkpointed.
                 db.close();
                 try(java.io.InputStream in=new java.io.FileInputStream(getDatabasePath("sandogh_local.db"));
                     java.io.OutputStream out=getContentResolver().openOutputStream(uri)) {
-                    byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
-                }
+                    if(out==null) throw new java.io.IOException("امکان نوشتن فایل وجود ندارد");
+                    byte[] buf=new byte[8192]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
+                } finally { db=new DatabaseHelper(this); }
                 toast("نسخه پشتیبان ذخیره شد.");
             }
         } catch(Exception e) { toast("خطا: "+e.getMessage()); }
+    }
+    private void restoreCheckedBackup(java.io.File temp) throws Exception {
+        db.close();
+        java.io.File target=getDatabasePath("sandogh_local.db");
+        java.io.File old=new java.io.File(target.getPath()+".previous");
+        boolean moved=false;
+        try {
+            if(old.exists() && !old.delete()) throw new java.io.IOException("خطا در نگهداری نسخه قبلی");
+            if(target.exists()) {
+                if(!target.renameTo(old)) throw new java.io.IOException("خطا در نگهداری نسخه قبلی");
+                moved=true;
+            }
+            try(java.io.InputStream in=new java.io.FileInputStream(temp);
+                java.io.OutputStream out=new java.io.FileOutputStream(target)) {
+                byte[] buf=new byte[8192]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
+            } catch(Exception ex) {
+                target.delete(); if(moved) old.renameTo(target); throw ex;
+            }
+            temp.delete();
+        } finally { db=new DatabaseHelper(this); }
+        toast("بازیابی انجام شد."); showDashboard();
     }
     private void exportReceipt(long id,String name) {
         receiptToExport=id; documentExportType=null;
