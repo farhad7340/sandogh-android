@@ -577,12 +577,13 @@ public class MainActivity extends Activity {
         for(int i=0;i<2;i++) {
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setPadding(dp(8),dp(8),dp(8),dp(8));
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(dp(4),dp(4),dp(4),dp(4));
             tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
-            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(38)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
-            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(38)));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(90),1);
             lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
         }
     }
