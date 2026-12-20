@@ -1161,8 +1161,38 @@ public class MainActivity extends Activity {
         }
         out.append("جمع دریافت: ").append(money(received)).append(" تومان\nجمع پرداخت: ").append(money(paid)).append(" تومان");
         if(sms) {
-            if(id>=0) { String name=""; try(Cursor c=db.getMember(id)) { if(c.moveToFirst()) name=c.getString(2)+" "+c.getString(3); }
-                out=new StringBuilder("صندوق مهر و همبستگی قشم\n").append(name).append("\nجمع دریافت: ").append(money(received)).append(" تومان\nجمع پرداخت: ").append(money(paid)).append(" تومان"); }
+            if(id>=0) {
+                String name="";
+                try(Cursor c=db.getMember(id)) { if(c.moveToFirst()) name=c.getString(2)+" "+c.getString(3); }
+                long deposits=0, withdrawals=0; int depositCount=0, loanCount=0;
+                try(Cursor c=db.reportTransactions(id)) {
+                    while(c.moveToNext()) {
+                        String day=c.getString(5);
+                        if((!from.isEmpty() && day.compareTo(from)<0) || (!to.isEmpty() && day.compareTo(to)>0)
+                            || (!category.isEmpty() && !category.equals(c.getString(3)))) continue;
+                        if("دریافت".equals(c.getString(2))) {
+                            deposits+=c.getLong(4)/10;
+                            if("سهم عضویت ماهانه".equals(c.getString(3))) depositCount++;
+                        } else withdrawals+=c.getLong(4)/10;
+                    }
+                }
+                out=new StringBuilder("صندوق مهر و همبستگی قشم\n")
+                    .append("گزارش عضو: ").append(name).append("\n")
+                    .append("واریز سهم: ").append(faNumber(depositCount)).append(" مرحله\n")
+                    .append("جمع دریافت: ").append(money(deposits)).append(" تومان\n")
+                    .append("جمع پرداخت: ").append(money(withdrawals)).append(" تومان\n")
+                    .append("مانده: ").append(money(deposits-withdrawals)).append(" تومان");
+                try(Cursor c=db.reportLoans(id)) {
+                    while(c.moveToNext()) {
+                        loanCount++;
+                        out.append("\nتسهیلات: ").append(money(c.getLong(2)/10))
+                           .append(" تومان | ").append(c.getInt(3)).append(" قسط")
+                           .append(" | ").append(c.getString(4)).append(" | ")
+                           .append("ACTIVE".equals(c.getString(5))?"فعال":c.getString(5));
+                    }
+                }
+                if(loanCount==0) out.append("\nتسهیلات: ندارد");
+            }
             if(phone==null || phone.trim().isEmpty()){toast("شماره موبایل ثبت نشده است.");return;}
             android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,
                 android.net.Uri.fromParts("smsto",phone,null));
