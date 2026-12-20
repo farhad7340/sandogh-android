@@ -254,7 +254,7 @@ public class MainActivity extends Activity {
         int diff=(int)java.util.concurrent.TimeUnit.MILLISECONDS.toDays(today.getTimeInMillis()-start.getTimeInMillis()+3600000L);
         int m=diff<186?diff/31+1:(diff-186)/30+7;
         int d=diff<186?diff%31+1:(diff-186)%30+1;
-        return days[now.get(java.util.Calendar.DAY_OF_WEEK)-1]+"  |  "+faNumber(jy)+"/"+faNumber(m)+"/"+faNumber(d);
+        return days[now.get(java.util.Calendar.DAY_OF_WEEK)-1]+"  |  "+faDigits(jy)+"/"+faDigits(m)+"/"+faDigits(d);
     }
     private void showDashboard() {
         base("صندوق مهر و همبستگی قشم");
