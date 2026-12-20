@@ -507,12 +507,43 @@ public class MainActivity extends Activity {
         return toman * 10;
     }
 
+    private long[] savings(long id) {
+        long count=0, balance=0;
+        try(Cursor c=db.reportTransactions(id)) {
+            while(c.moveToNext()) {
+                String kind=c.getString(2), category=c.getString(3);
+                long value=c.getLong(4);
+                if("سهم عضویت ماهانه".equals(category) && "دریافت".equals(kind)) { count++; balance+=value; }
+                if("عودت مانده سهام عضویت".equals(category) && "پرداخت".equals(kind)) balance-=value;
+            }
+        }
+        return new long[]{count,Math.max(0,balance/10)};
+    }
     private void showLoan() {
         base("ثبت تسهیلات");
         body.addView(text("مشخصات تسهیلات", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
         EditText principal = field("مبلغ تسهیلات به تومان", InputType.TYPE_CLASS_NUMBER);
+        TextView eligibility=text("ابتدا عضو را انتخاب کنید.",16,ink,true);
+        body.addView(eligibility);
+        member.input.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int st,int count,int after) {}
+            public void onTextChanged(CharSequence s,int st,int before,int count) {
+                long id=member.selectedId();
+                if(id<0) { eligibility.setText("عضو را از فهرست انتخاب کنید."); principal.setText(""); return; }
+                long[] info=savings(id);
+                if(info[0]<6) {
+                    eligibility.setText("با توجه به "+faNumber(info[0])+" مرحله واریز سهم ماهانه، نامبرده مشمول دریافت تسهیلات نمی‌باشد.");
+                    principal.setText(""); principal.setEnabled(false);
+                } else {
+                    long cap=info[1]>Long.MAX_VALUE/3?0:info[1]*3;
+                    eligibility.setText("تعداد واریز: "+faNumber(info[0])+" | اندوخته: "+faNumber(info[1])+" تومان\nسقف تسهیلات: "+faNumber(cap)+" تومان");
+                    principal.setEnabled(true); principal.setText(String.valueOf(cap));
+                }
+            }
+            public void afterTextChanged(Editable e) {}
+        });
         body.addView(text("تعداد اقساط",14,ink,true));
         Spinner count = new Spinner(this);
         setOptions(count,new String[]{"12","18","24","30","36","40","48"}); body.addView(count);
@@ -525,6 +556,9 @@ public class MainActivity extends Activity {
             int installments = Integer.parseInt(count.getSelectedItem().toString()), months = 1;
             String paidAt = toEnglishDigits(date.getText().toString().trim());
             if (memberId < 0) { toast("ابتدا یک عضو را جستجو و انتخاب کنید."); return; }
+            long[] info=savings(memberId);
+            if(info[0]<6) { toast("با توجه به "+faNumber(info[0])+" مرحله واریز سهم ماهانه، نامبرده مشمول دریافت تسهیلات نمی‌باشد."); return; }
+            if(info[1]>Long.MAX_VALUE/3 || principalToman>info[1]*3) { toast("مبلغ تسهیلات از ۳ برابر اندوخته شخص بیشتر است."); return; }
             if (principalRial <= 0) { toast("مبلغ تسهیلات معتبر نیست."); return; }
             if (installments < 1 || installments > 1200 || months < 1 || months > 120) {
                 toast("تعداد و فاصله اقساط معتبر نیست."); return;
