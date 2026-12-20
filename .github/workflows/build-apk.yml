@@ -106,6 +106,7 @@ jobs:
           python3 -m pip install --user Pillow
           python3 - <<'PY'
           import os
+          import xml.etree.ElementTree as ET
           from PIL import Image, ImageOps
           project=os.environ['PROJECT_DIR']
           res=os.path.join(project,'app/src/main/res')
