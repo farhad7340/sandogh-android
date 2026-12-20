@@ -498,8 +498,19 @@ public class MainActivity extends Activity {
             logo.setImageResource(logoId);
             logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
             logo.setBackground(panel(light,24)); logo.setClipToOutline(true);
-            logo.setPadding(dp(3),dp(3),dp(3),dp(3));
-            brand.addView(logo,new LinearLayout.LayoutParams(dp(88),dp(76)));
+            logo.setPadding(0,0,0,0);
+            logo.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+            logo.addOnLayoutChangeListener((v,l,t,rr,bb,ol,ot,orr,ob) -> {
+                android.graphics.drawable.Drawable d=logo.getDrawable();
+                if(d==null || d.getIntrinsicWidth()<=0 || d.getIntrinsicHeight()<=0) return;
+                float w=rr-l, h=bb-t, dw=d.getIntrinsicWidth(), dh=d.getIntrinsicHeight();
+                float scale=Math.max(w/dw,h/dh)*1.12f;
+                android.graphics.Matrix m=new android.graphics.Matrix();
+                m.setScale(scale,scale);
+                m.postTranslate((w-dw*scale)/2f,(h-dh*scale)/2f);
+                logo.setImageMatrix(m);
+            });
+            brand.addView(logo,new LinearLayout.LayoutParams(dp(98),dp(84)));
         }
         TextView brandTitle=text("صندوق من",20,Color.WHITE,true);
         brandTitle.setGravity(Gravity.CENTER);
