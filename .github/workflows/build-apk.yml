@@ -64,6 +64,9 @@ jobs:
           mkdir -p "$DEST"
           cp MainActivity.java "$DEST/MainActivity.java"
           cp DatabaseHelper.java "$DEST/DatabaseHelper.java"
+          mkdir -p "$PROJECT_DIR/app/src/main/res/drawable-nodpi"
+          cp logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/fund_logo.jpg"
+          cp logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/ic_launcher.jpg"
 
       - name: Verify Java files
         run: |
