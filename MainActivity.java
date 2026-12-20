@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if(!unlocked) { super.onBackPressed(); return; }
         switch(currentPage) {
-            case "صندوق مهر و همبستگی قشم": case "صندوق من": super.onBackPressed(); break;
+            case "صفحه اصلی صندوق": case "صندوق من": super.onBackPressed(); break;
             case "ثبت وام اضطراری": showEmergency(); break;
             case "ثبت عضو جدید": showMembers(); break;
             case "ثبت تسهیلات": showLoans(); break;
@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
         heading.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         header.addView(heading,new LinearLayout.LayoutParams(0,dp(52),1));
         menu.setContentDescription("صفحه اصلی");
-        menu.setOnClickListener(v->{ if(!currentPage.equals("صندوق مهر و همبستگی قشم")) showDashboard(); });
+        menu.setOnClickListener(v->{ if(!currentPage.equals("صفحه اصلی صندوق")) showDashboard(); });
         root.addView(header);
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
@@ -374,7 +374,7 @@ public class MainActivity extends Activity {
     }
 
     private void showDashboard() {
-        base("صندوق مهر و همبستگی قشم");
+        base("صفحه اصلی صندوق");
         body.setBackground(new DashboardWaves());
         root.getChildAt(0).setBackground(gradient(0xff101d35,0xff24496b,0));
         body.setPadding(dp(12),dp(10),dp(12),dp(20));
