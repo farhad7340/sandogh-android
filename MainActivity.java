@@ -218,6 +218,7 @@ public class MainActivity extends Activity {
         actionTile("＋  ثبت عضو جدید",this::showAddMember);
         actionTile("＋  ثبت تسهیلات",this::showLoan);
         actionTile("＋  ثبت تراکنش",this::showTransaction);
+        actionTile("وام‌های اضطراری | انتقال امتیاز",this::showEmergency);
         body.addView(text("مدیریت و گزارش",19,navy,true));
         actionTile("اعضا و سهم ماهانه",this::showMembers);
         actionTile("فهرست تسهیلات",this::showLoans);
@@ -889,6 +890,64 @@ public class MainActivity extends Activity {
                     startActivity(android.content.Intent.createChooser(i,"ارسال گزارش"));
                 }).show();
         }
+    }
+    private void showEmergency() {
+        base("وام‌های اضطراری");
+        body.addView(text("دفتر ثبت انتقال امتیاز صندوق به بانک؛ صرفاً جهت یادداشت و گزارش، بدون تغییر موجودی یا تسهیلات عادی.",16,ink,false));
+        body.addView(button("＋ ثبت انتقال امتیاز",this::addEmergency));
+        body.addView(button("چاپ گزارش وام‌های اضطراری",()->printEmergency()));
+        body.addView(text("سوابق انتقال امتیاز",19,navy,true));
+        int count=0; long total=0;
+        try(Cursor c=db.emergencyRecords()) {
+            while(c.moveToNext()) {
+                count++; total+=c.getLong(1);
+                TextView t=text(c.getString(0)+"\nامتیاز منتقل‌شده: "+faNumber(c.getLong(1))+
+                    "\nتاریخ: "+c.getString(2)+"\nیادداشت: "+c.getString(3),16,ink,false);
+                t.setBackground(panel(Color.WHITE,12)); body.addView(t);
+            }
+        }
+        if(count==0) body.addView(text("هنوز انتقال امتیازی ثبت نشده است.",15,ink,false));
+        body.addView(text("تعداد انتقال: "+faNumber(count)+" | جمع امتیاز: "+faNumber(total),17,navy,true));
+    }
+    private void addEmergency() {
+        base("ثبت وام اضطراری");
+        body.addView(text("نام دریافت‌کننده را وارد کنید؛ ثبت برای گزارش است و تراکنش مالی ایجاد نمی‌کند.",15,ink,false));
+        EditText recipient=field("نام و نام خانوادگی دریافت‌کننده",InputType.TYPE_CLASS_TEXT);
+        EditText points=field("تعداد امتیاز منتقل‌شده",InputType.TYPE_CLASS_NUMBER);
+        EditText date=field("تاریخ انتقال",InputType.TYPE_CLASS_TEXT);
+        EditText note=field("یادداشت و توضیحات (اختیاری)",InputType.TYPE_CLASS_TEXT);
+        body.addView(button("ذخیره انتقال امتیاز",()->{
+            String name=recipient.getText().toString().trim();
+            String day=toEnglishDigits(date.getText().toString().trim());
+            long n=amount(points);
+            if(name.isEmpty() || n<=0 || !validDate(day)) { toast("نام، تعداد امتیاز و تاریخ را صحیح وارد کنید."); return; }
+            db.addEmergency(name,n,day,note.getText().toString().trim());
+            toast("انتقال امتیاز ثبت شد."); showEmergency();
+        }));
+        body.addView(button("بازگشت به سوابق",this::showEmergency));
+    }
+    private void printEmergency() {
+        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\\nگزارش وام‌های اضطراری ـ انتقال امتیاز\\n\\n");
+        long count=0,total=0;
+        try(Cursor c=db.emergencyRecords()) {
+            while(c.moveToNext()) {
+                count++; total+=c.getLong(1);
+                out.append(c.getString(0)).append(" | ").append(c.getString(2))
+                  .append(" | امتیاز: ").append(faNumber(c.getLong(1))).append(" | ")
+                  .append(c.getString(3)).append("\\n");
+            }
+        }
+        out.append("\\nتعداد انتقال: ").append(faNumber(count)).append(" | جمع امتیاز: ").append(faNumber(total));
+        android.print.PrintManager pm=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
+        android.webkit.WebView web=new android.webkit.WebView(this);
+        web.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public void onPageFinished(android.webkit.WebView view,String url) {
+                pm.print("گزارش وام اضطراری",view.createPrintDocumentAdapter("گزارش وام اضطراری"),null);
+            }
+        });
+        String html="<html dir='rtl'><meta charset='UTF-8'><body style='font-family:sans-serif;white-space:pre-wrap;line-height:1.8'>"
+            +android.text.TextUtils.htmlEncode(out.toString())+"</body></html>";
+        web.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
     }
     private void showTransactions() {
         base("فهرست تراکنش‌ها");
