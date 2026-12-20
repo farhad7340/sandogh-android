@@ -423,11 +423,11 @@ public class MainActivity extends Activity {
         summary.setPadding(dp(10),dp(10),dp(10),dp(8));
         summary.setBackground(gradient(0xff142b48,0xff285779,22));
         summary.setElevation(dp(4));
-        summary.addView(text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true));
-        TextView balance=text("مانده وجوه صندوق\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
+        TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true); summaryTitle.setGravity(Gravity.CENTER); summary.addView(summaryTitle);
+        TextView balance=text("مانده فعلی صندوق\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
         balance.setBackground(gradient(0xff087f8c,0xff149eae,16));
         balance.setPadding(dp(14),dp(12),dp(14),dp(12));
-        summary.addView(balance);
+        balance.setGravity(Gravity.CENTER); summary.addView(balance);
         body.addView(summary);
         LinearLayout metrics=new LinearLayout(this);
         metrics.setOrientation(LinearLayout.VERTICAL);
@@ -436,9 +436,9 @@ public class MainActivity extends Activity {
         metricPair(metrics,"مانده اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
         metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"سهم عضویت وصول‌شده",deposits/10);
         metricPair(metrics,"اقساط وصول‌شده",repayments/10,"مجموع تسهیلات",principal/10);
-        TextView counts=text("تراکنش‌ها: "+faNumber(transactionCount)+"  |  واریز سهم: "+faNumber(depositCount)+"  |  اقساط: "+faNumber(repaymentCount)+"  |  تسهیلات: "+faNumber(loanCount),15,ink,true);
-        counts.setBackground(panel(0xffd5eaf7,14));
-        body.addView(counts);
+        long emergencyCount=0;
+        try(Cursor c=db.emergencyRecords()) { emergencyCount=c.getCount(); }
+        metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"وام اضطراری و انتقال امتیاز",emergencyCount,false);
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.addView(stats);
@@ -453,7 +453,8 @@ public class MainActivity extends Activity {
                 this::showLoan,this::showLoans,this::showEmergency,this::showReports,this::showBackup,this::showSettings});
     }
 
-    private void metricPair(LinearLayout parent,String a,long av,String b,long bv) {
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean money) {
         LinearLayout row=new LinearLayout(this);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
@@ -464,8 +465,8 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(8),dp(8),dp(8),dp(8));
             tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
-            tile.addView(text(labels[i],14,ink,true));
-            tile.addView(text(faNumber(values[i])+" تومان",18,navy,true));
+            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); tile.addView(ml);
+            TextView mv=text(faNumber(values[i])+(money?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
             lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
         }
@@ -537,8 +538,8 @@ public class MainActivity extends Activity {
         tile.setBackground(gradient(Color.WHITE,light,18));
         tile.setPadding(dp(12),dp(12),dp(12),dp(12));
         tile.setElevation(dp(2));
-        tile.addView(text(label,14,ink,false));
-        tile.addView(text(value,26,mid,true));
+        TextView sl=text(label,14,ink,false); sl.setGravity(Gravity.CENTER); tile.addView(sl);
+        TextView sv=text(value,26,mid,true); sv.setGravity(Gravity.CENTER); tile.addView(sv);
         tile.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
         lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
