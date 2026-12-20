@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
         actionTile("فهرست تسهیلات",this::showLoans);
         actionTile("گردش تراکنش‌ها",this::showTransactions);
         actionTile("گزارش اعضا و صندوق",this::showReports);
-        actionTile("پشتیبان‌گیری",this::backup);
+        actionTile("پشتیبان‌گیری و بازیابی",this::showBackup);
         actionTile("تنظیمات کارمزد",this::showSettings);
     }
 
@@ -473,6 +473,32 @@ public class MainActivity extends Activity {
                     try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)) { out.write(c.getBlob(1)); }
                 }
                 toast("رسید ذخیره شد.");
+            } else if(request==44) {
+                java.io.File temp=new java.io.File(getCacheDir(),"restore-check.db");
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri);
+                    java.io.OutputStream out=new java.io.FileOutputStream(temp)) {
+                    byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
+                }
+                android.database.sqlite.SQLiteDatabase check=android.database.sqlite.SQLiteDatabase.openDatabase(temp.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+                try {
+                    try(Cursor c=check.rawQuery("PRAGMA integrity_check",null)) {
+                        if(!c.moveToFirst() || !"ok".equals(c.getString(0))) throw new java.io.IOException("فایل معتبر نیست");
+                    }
+                    try(Cursor c=check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('members','loans','transactions')",null)) {
+                        if(c.getCount()!=3) throw new java.io.IOException("نسخه پشتیبان معتبر نیست");
+                    }
+                    if(check.getVersion()>3) throw new java.io.IOException("نسخه برنامه قدیمی است");
+                } finally { check.close(); }
+                db.close();
+                java.io.File target=getDatabasePath("sandogh_local.db");
+                java.io.File old=new java.io.File(target.getPath()+".previous");
+                if(old.exists()) old.delete();
+                if(target.exists() && !target.renameTo(old)) throw new java.io.IOException("خطا در نگهداری نسخه قبلی");
+                try(java.io.InputStream in=new java.io.FileInputStream(temp);
+                    java.io.OutputStream out=new java.io.FileOutputStream(target)) {
+                    byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
+                } catch(Exception ex) { target.delete(); old.renameTo(target); throw ex; }
+                temp.delete(); db=new DatabaseHelper(this); toast("بازیابی انجام شد."); showDashboard();
             } else if(request==43) {
                 db.close();
                 try(java.io.InputStream in=new java.io.FileInputStream(getDatabasePath("sandogh_local.db"));
@@ -488,6 +514,19 @@ public class MainActivity extends Activity {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
         i.putExtra(android.content.Intent.EXTRA_TITLE,name); startActivityForResult(i,42);
+    }
+    private void showBackup() {
+        base("پشتیبان‌گیری و بازیابی");
+        body.addView(text("برای نسخه آفلاین حافظه گوشی یا کارت حافظه را انتخاب کنید. برای نسخه آنلاین، در صورت نصب سرویس ابری، پوشه آن را در پنجره ذخیره انتخاب کنید.",16,ink,false));
+        body.addView(button("ذخیره نسخه پشتیبان",this::backup));
+        body.addView(button("بازیابی نسخه پشتیبان",()->{
+            new AlertDialog.Builder(this).setTitle("بازیابی")
+              .setMessage("بازیابی جایگزین اطلاعات فعلی می‌شود. ابتدا از اطلاعات فعلی پشتیبان بگیرید.")
+              .setNegativeButton("انصراف",null).setPositiveButton("انتخاب فایل",(d,w)->{
+                  android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+                  i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,44);
+              }).show();
+        }));
     }
     private void backup() {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
