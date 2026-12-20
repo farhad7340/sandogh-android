@@ -704,6 +704,7 @@ public class MainActivity extends Activity {
         reportCategory=new Spinner(this);
         setOptions(reportCategory,new String[]{"همه موارد","سهم عضویت ماهانه","پرداخت قسط تسهیلات","تسویه کامل حساب عضو","عودت مانده سهام عضویت","سایر موارد"});
         body.addView(reportCategory);
+        body.addView(button("ارسال آمار کلی صندوق با پیامک", this::smsFundSummary));
         body.addView(button("چاپ آمار کلی صندوق",()->printSummary()));
         body.addView(button("گزارش کلی",()->report(-1,false)));
         body.addView(button("گزارش عضو",()->{
@@ -712,6 +713,56 @@ public class MainActivity extends Activity {
         body.addView(button("ارسال گزارش عضو با پیامک",()->{
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,true);
         }));
+    }
+    private String faNumber(long n) {
+        String v=String.format(Locale.US,"%,d",n).replace(',', '٬');
+        String digits="۰۱۲۳۴۵۶۷۸۹"; StringBuilder b=new StringBuilder();
+        for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
+        return b.toString();
+    }
+    private void smsFundSummary() {
+        long members=0, active=0, loans=0, open=0, principal=0, deposits=0, withdrawals=0, received=0, paid=0;
+        try(Cursor c=db.getMembers("")) {
+            while(c.moveToNext()) { members++; if(c.getInt(5)==1) active++; }
+        }
+        try(Cursor c=db.reportLoans(-1)) {
+            while(c.moveToNext()) { loans++; principal+=c.getLong(2); if("ACTIVE".equals(c.getString(5))) open++; }
+        }
+        try(Cursor c=db.reportTransactions(-1)) {
+            while(c.moveToNext()) {
+                long value=c.getLong(4);
+                boolean incoming="دریافت".equals(c.getString(2));
+                if(incoming) received+=value; else paid+=value;
+                if("سهم عضویت ماهانه".equals(c.getString(3)) && incoming) deposits+=value;
+                if("عودت مانده سهام عضویت".equals(c.getString(3)) && !incoming) withdrawals+=value;
+            }
+        }
+        String unknown="ثبت نشده";
+        String t=" تومان", line="───────────────\n";
+        String out="صندوق مهر و همبستگی قشم\n═══════════════\n"
+          +"موجودی صندوق: "+unknown+"\nسرمایه صندوق: "+unknown+"\n\n"
+          +"سپرده‌ها: "+faNumber((deposits-withdrawals)/10)+t+"\n"+line
+          +"واریزها: "+faNumber(received/10)+t+"\nبرداشت‌ها: "+faNumber(paid/10)+t+"\n\n"
+          +"وام‌ها: "+faNumber(principal/10)+t+"\n"+line
+          +"وام‌های اقساطی: "+unknown+"\nوام‌های اضطراری: "+unknown+"\n\n"
+          +"مانده وام‌ها: "+unknown+"\n"+line
+          +"مانده وام‌های اقساطی: "+unknown+"\nمانده وام‌های اضطراری: "+unknown+"\n\n"
+          +"معوقه وام‌ها: "+unknown+"\n"+line
+          +"معوقه وام‌های اقساطی: "+unknown+"\nمعوقه وام‌های اضطراری: "+unknown+"\n\n"
+          +"درآمدها: "+unknown+"\n"+line+"کارمزدهای وام: "+unknown+"\nسایر درآمدها: "+unknown+"\n\n"
+          +"هزینه‌ها: "+unknown+"\n"+line+"\n"
+          +"تعداد کل اعضا: "+faNumber(members)+"\n"+line
+          +"اعضای کنونی: "+faNumber(active)+"\nاعضای انصرافی: "+faNumber(members-active)+"\n\n"
+          +"تعداد کل وام‌ها: "+faNumber(loans)+"\n"+line
+          +"وام‌های اقساطی: "+unknown+"\nوام‌های اضطراری: "+unknown+"\n\n"
+          +"تعداد کل وام‌های تسویه‌نشده: "+faNumber(open)+"\n"+line
+          +"وام‌های تسویه‌نشده اقساطی: "+unknown+"\nوام‌های تسویه‌نشده اضطراری: "+unknown;
+        new AlertDialog.Builder(this).setTitle("پیش‌نمایش گزارش پیامکی").setMessage(out)
+          .setNegativeButton("انصراف",null).setPositiveButton("ارسال پیامک",(d,w)->{
+            android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,android.net.Uri.parse("smsto:"));
+            i.putExtra("sms_body",out);
+            try { startActivity(i); } catch(Exception e) { toast("برنامه پیامک پیدا نشد."); }
+          }).show();
     }
     private void printSummary() {
         StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\nگزارش آماری صندوق\n");
