@@ -1121,13 +1121,69 @@ public class MainActivity extends Activity {
         kind.setAdapter(ka); body.addView(kind); if(withdrawal) kind.setSelection(1);
         Spinner category = new Spinner(this);
         String[] categories = {"سهم عضویت ماهانه", "پرداخت قسط تسهیلات",
-                "تسویه کامل حساب عضو", "عودت مانده سهام عضویت", "سایر موارد"};
+                "تسویه حساب کامل با عضو", "عودت مانده اندوخته عضو", "سایر موارد"};
         ArrayAdapter<String> ca = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, categories);
         ca.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         category.setAdapter(ca); body.addView(category); if(withdrawal) category.setSelection(3);
         // Preset selections remain editable.
         if(preset>=0) selectMember(member,preset);
         EditText value = field("مبلغ به تومان", InputType.TYPE_CLASS_NUMBER);
+        TextView suggestion=text("عضو و بابت تراکنش را انتخاب کنید.",15,ink,true);
+        body.addView(suggestion);
+        Runnable suggest=()->{
+            long id=member.selectedId();
+            if(id<0) { suggestion.setText("عضو را از فهرست انتخاب کنید."); value.setText(""); return; }
+            int cat=category.getSelectedItemPosition();
+            long proposed=0;
+            String detail="";
+            if(kind.getSelectedItemPosition()!=0) {
+                suggestion.setText("برای پیشنهاد خودکار، حالت دریافت را انتخاب کنید."); value.setText(""); return;
+            }
+            if(cat==0) {
+                proposed=db.getCurrentContribution(id);
+                detail="سهم عضویت ماهانه ثبت‌شده: "+money(proposed)+" تومان";
+            } else if(cat==1 || cat==2) {
+                long principal=0, paid=0, first=0;
+                try(Cursor c=db.reportLoans(id)) {
+                    while(c.moveToNext()) {
+                        long p=c.getLong(2); int n=c.getInt(3);
+                        if(!"ACTIVE".equals(c.getString(5)) || n<=0) continue;
+                        if(first==0) first=p/n+(p%n>0?1:0);
+                        principal+=p;
+                    }
+                }
+                try(Cursor c=db.reportTransactions(id)) {
+                    while(c.moveToNext()) if("دریافت".equals(c.getString(2)) && "پرداخت قسط تسهیلات".equals(c.getString(3))) paid+=c.getLong(4);
+                }
+                long debt=Math.max(0,principal-paid);
+                if(cat==1) {
+                    proposed=Math.min(first,debt)/10;
+                    detail="قسط پیشنهادی بر مبنای اصل تسهیلات: "+money(proposed)+" تومان";
+                } else {
+                    long saved=savings(id)[1];
+                    long net=debt/10-saved;
+                    proposed=Math.abs(net);
+                    detail="بدهی: "+money(debt/10)+" | اندوخته: "+money(saved)+" تومان\\n"+
+                        (net>0?"مانده به نفع صندوق: "+money(net):net<0?"مانده به نفع عضو: "+money(-net):"حساب بدون مانده")+" تومان";
+                }
+            } else if(cat==3) {
+                proposed=savings(id)[1];
+                detail="مانده اندوخته عضو: "+money(proposed)+" تومان";
+            } else { suggestion.setText(""); return; }
+            suggestion.setText(detail);
+            value.setText(proposed>0?String.valueOf(proposed):"");
+        };
+        member.input.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int st,int count,int after) {}
+            public void onTextChanged(CharSequence s,int st,int before,int count) { suggest.run(); }
+            public void afterTextChanged(Editable e) {}
+        });
+        android.widget.AdapterView.OnItemSelectedListener update=new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long row) { suggest.run(); }
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
+        };
+        kind.setOnItemSelectedListener(update); category.setOnItemSelectedListener(update);
+        suggest.run();
         EditText date = field("تاریخ تراکنش (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
         EditText note = field("توضیحات (اختیاری)", InputType.TYPE_CLASS_TEXT);
         receiptLabel=text("رسیدی انتخاب نشده",14,ink,false); body.addView(receiptLabel);
@@ -1141,7 +1197,7 @@ public class MainActivity extends Activity {
             if (rial <= 0) { toast("مبلغ تراکنش معتبر نیست."); return; }
             if (!validDate(happenedAt)) { toast("تاریخ تراکنش را صحیح وارد کنید."); return; }
             long result = db.addTransaction(memberId, kind.getSelectedItem().toString(),
-                    category.getSelectedItem().toString(), rial, happenedAt, description);
+                    (category.getSelectedItemPosition()==2?"تسویه کامل حساب عضو":category.getSelectedItemPosition()==3?"عودت مانده سهام عضویت":category.getSelectedItem().toString()), rial, happenedAt, description);
             if (result != -1) {
                 if(pendingReceipt!=null) {
                     try { db.saveReceipt(result,pendingReceiptName,pendingReceipt); }
