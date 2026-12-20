@@ -229,34 +229,58 @@ public class MainActivity extends Activity {
         db=new DatabaseHelper(this,file);
         showDashboard();
     }
+    private java.util.ArrayList<String> fundFiles() {
+        SharedPreferences reg=fundRegistry();
+        java.util.ArrayList<String> files=new java.util.ArrayList<>();
+        if(!reg.getBoolean("removed_"+FIRST_FUND,false)) files.add(FIRST_FUND);
+        files.addAll(reg.getStringSet("files",new java.util.HashSet<String>()));
+        java.text.Collator coll=java.text.Collator.getInstance(new java.util.Locale("fa","IR"));
+        java.util.Collections.sort(files,(a,b)->coll.compare(fundLabel(a),fundLabel(b)));
+        return files;
+    }
+    private String fundLabel(String file) {
+        return fundRegistry().getString("name_"+file,"صندوق مهر و همبستگی قشم");
+    }
+    private String normalizedFund(String s) {
+        return s.trim().replace('ي','ی').replace('ك','ک').replace("\u200c"," ");
+    }
     private void showFunds() {
         base("مدیریت صندوق‌ها");
-        android.content.SharedPreferences reg=fundRegistry();
-        java.util.ArrayList<String> files=new java.util.ArrayList<>();
-        files.add(FIRST_FUND);
-        java.util.Set<String> extra=reg.getStringSet("files",new java.util.HashSet<String>());
-        files.addAll(extra);
-        int step=0;
-        for(String file:files) {
-            String name=reg.getString("name_"+file,"صندوق مهر و همبستگی قشم");
-            actionTile(name+(file.equals(fundFile())?" (فعال)":""),()->{ if(file.equals(fundFile())) showDashboard(); else switchFund(file); });
-            android.view.View panel=body.getChildAt(body.getChildCount()-1);
-            android.view.ViewGroup.LayoutParams raw=panel.getLayoutParams();
-            if(raw instanceof LinearLayout.LayoutParams) { LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)raw; lp.setMarginStart(dp(Math.min(step++,5)*12)); panel.setLayoutParams(lp); }
-            if(!file.equals(FIRST_FUND)) body.addView(button("حذف صندوق: "+name,()->{
-                new AlertDialog.Builder(this).setTitle("حذف صندوق")
-                    .setMessage("تمام اطلاعات صندوق «"+name+"» حذف می‌شود. مطمئن هستید؟")
-                    .setNegativeButton("انصراف",null).setPositiveButton("حذف",(d,w)->{
-                        if(file.equals(fundFile())) {
-                            db.close(); reg.edit().putString("active",FIRST_FUND).commit();
-                            db=new DatabaseHelper(this,FIRST_FUND);
-                        }
-                        if(!deleteDatabase(file)) { toast("حذف فایل صندوق انجام نشد"); return; }
-                        java.util.HashSet<String> remaining=new java.util.HashSet<>(reg.getStringSet("files",new java.util.HashSet<String>()));
-                        remaining.remove(file); reg.edit().putStringSet("files",remaining).remove("name_"+file).commit(); showFunds();
-                    }).show();
-            }));
-        }
+        EditText search=new EditText(this);
+        search.setSingleLine(true); search.setHint("جستجوی نام صندوق");
+        search.setGravity(Gravity.RIGHT); search.setTextDirection(View.TEXT_DIRECTION_RTL);
+        body.addView(search);
+        LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        Runnable refresh=()->{
+            list.removeAllViews();
+            String query=normalizedFund(search.getText().toString());
+            for(String file:fundFiles()) {
+                String name=fundLabel(file);
+                if(!normalizedFund(name).contains(query)) continue;
+                boolean disabled=fundRegistry().getBoolean("disabled_"+file,false);
+                LinearLayout row=new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL); row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                row.setPadding(dp(6),dp(4),dp(6),dp(4)); row.setBackground(panel(light,16));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,dp(5),0,dp(5));
+                list.addView(row,lp);
+                Button open=button(name+(disabled?" (غیرفعال)":""),()->{
+                    if(disabled) { toast("ابتدا صندوق را فعال کنید"); return; }
+                    if(file.equals(fundFile())) showDashboard(); else switchFund(file);
+                });
+                row.addView(open,new LinearLayout.LayoutParams(0,-2,1));
+                Button more=button("⋮",()->{});
+                more.setContentDescription("مدیریت صندوق "+name);
+                more.setOnClickListener(v->fundMenu(file,more));
+                row.addView(more,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            }
+        };
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            public void onTextChanged(CharSequence s,int st,int b,int c){refresh.run();}
+            public void afterTextChanged(Editable e){}
+        });
+        refresh.run();
         body.addView(button("＋ ایجاد صندوق جدید",()->{
             EditText name=new EditText(this); name.setHint("نام صندوق جدید");
             new AlertDialog.Builder(this).setTitle("ایجاد صندوق مستقل").setView(name)
@@ -264,11 +288,46 @@ public class MainActivity extends Activity {
                     String n=name.getText().toString().trim();
                     if(n.isEmpty()) { toast("نام صندوق را وارد کنید"); return; }
                     String file="fund_"+java.util.UUID.randomUUID().toString()+".db";
+                    SharedPreferences reg=fundRegistry();
                     java.util.HashSet<String> set=new java.util.HashSet<>(reg.getStringSet("files",new java.util.HashSet<String>()));
                     set.add(file); reg.edit().putStringSet("files",set).putString("name_"+file,n).commit();
                     switchFund(file);
                 }).show();
         }));
+    }
+    private void fundMenu(String file,View anchor) {
+        SharedPreferences reg=fundRegistry();
+        boolean disabled=reg.getBoolean("disabled_"+file,false);
+        android.widget.PopupMenu menu=new android.widget.PopupMenu(this,anchor);
+        menu.getMenu().add(0,1,0,"تغییر نام صندوق");
+        menu.getMenu().add(0,2,1,disabled?"فعال کردن صندوق":"غیرفعال کردن صندوق");
+        menu.getMenu().add(0,3,2,"حذف صندوق");
+        menu.setOnMenuItemClickListener(item->{
+            if(item.getItemId()==1) {
+                EditText n=new EditText(this); n.setText(fundLabel(file));
+                new AlertDialog.Builder(this).setTitle("تغییر نام صندوق").setView(n)
+                    .setNegativeButton("انصراف",null).setPositiveButton("ذخیره",(d,w)->{
+                        String name=n.getText().toString().trim();
+                        if(name.isEmpty()) { toast("نام صندوق را وارد کنید"); return; }
+                        reg.edit().putString("name_"+file,name).commit(); showFunds();
+                    }).show();
+            } else if(item.getItemId()==2) {
+                if(!disabled && file.equals(fundFile())) { toast("ابتدا صندوق دیگری را باز کنید"); return true; }
+                reg.edit().putBoolean("disabled_"+file,!disabled).commit(); showFunds();
+            } else {
+                if(file.equals(fundFile())) { toast("ابتدا صندوق دیگری را باز کنید"); return true; }
+                new AlertDialog.Builder(this).setTitle("حذف صندوق")
+                    .setMessage("تمام اطلاعات صندوق «"+fundLabel(file)+"» برای همیشه حذف می‌شود. مطمئن هستید؟")
+                    .setNegativeButton("انصراف",null).setPositiveButton("حذف",(d,w)->{
+                        if(!deleteDatabase(file)) { toast("حذف فایل صندوق انجام نشد"); return; }
+                        java.util.HashSet<String> set=new java.util.HashSet<>(reg.getStringSet("files",new java.util.HashSet<String>()));
+                        set.remove(file);
+                        reg.edit().putStringSet("files",set).remove("name_"+file).remove("disabled_"+file)
+                           .putBoolean("removed_"+file,true).commit(); showFunds();
+                    }).show();
+            }
+            return true;
+        }); menu.show();
     }
     private void openDrawer() {
         if(drawerWindow!=null && drawerWindow.isShowing()) { drawerWindow.dismiss(); return; }
@@ -437,7 +496,9 @@ public class MainActivity extends Activity {
         if(logoId!=0) {
             android.widget.ImageView logo=new android.widget.ImageView(this);
             logo.setImageResource(logoId);
-            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            logo.setBackground(panel(light,24)); logo.setClipToOutline(true);
+            logo.setPadding(dp(3),dp(3),dp(3),dp(3));
             brand.addView(logo,new LinearLayout.LayoutParams(dp(88),dp(76)));
         }
         TextView brandTitle=text("صندوق من",20,Color.WHITE,true);
@@ -497,11 +558,11 @@ public class MainActivity extends Activity {
         dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
         body.addView(text("خدمات صندوق",20,Color.WHITE,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
-            "ثبت تسهیلات","فهرست تسهیلات","ثبت وام اضطراری","گزارش اعضا و صندوق",
-            "تنظیمات"},
-            new String[]{"♟","＋","⇄","≡","٪","▣","⇆","▤","⚙"},
+            "ثبت تسهیلات","فهرست تسهیلات","تنظیمات","گزارش اعضا و صندوق",
+            "ثبت وام اضطراری"},
+            new String[]{"♟","＋","⇄","≡","٪","▣","⚙","▤","⇆"},
             new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
-                this::showLoan,this::showLoans,this::showEmergency,this::showReports,this::showSettings});
+                this::showLoan,this::showLoans,this::showSettings,this::showReports,this::showEmergency});
     }
 
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
