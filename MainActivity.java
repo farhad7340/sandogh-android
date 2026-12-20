@@ -610,6 +610,7 @@ public class MainActivity extends Activity {
         reportCategory=new Spinner(this);
         setOptions(reportCategory,new String[]{"همه موارد","سهم عضویت ماهانه","پرداخت قسط تسهیلات","تسویه کامل حساب عضو","عودت مانده سهام عضویت","سایر موارد"});
         body.addView(reportCategory);
+        body.addView(button("چاپ آمار کلی صندوق",()->printSummary()));
         body.addView(button("گزارش کلی",()->report(-1,false)));
         body.addView(button("گزارش عضو",()->{
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,false);
@@ -617,6 +618,50 @@ public class MainActivity extends Activity {
         body.addView(button("ارسال گزارش عضو با پیامک",()->{
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,true);
         }));
+    }
+    private void printSummary() {
+        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\nگزارش آماری صندوق\n");
+        long total=0, active=0, deposits=0, loans=0, principal=0;
+        try(Cursor c=db.getMembers("")) { while(c.moveToNext()) { total++; if(c.getInt(5)==1) active++; } }
+        try(Cursor c=db.reportTransactions(-1)) {
+            while(c.moveToNext()) if("سهم عضویت ماهانه".equals(c.getString(3))) deposits++;
+        }
+        try(Cursor c=db.reportLoans(-1)) {
+            while(c.moveToNext()) { loans++; principal+=c.getLong(2); }
+        }
+        out.append("کل اعضای ثبت‌شده: ").append(total).append("\nاعضای فعال: ").append(active)
+          .append("\nتعداد واریزهای سهم عضویت: ").append(deposits)
+          .append("\nتعداد تسهیلات: ").append(loans).append("\nمجموع اصل تسهیلات: ").append(money(principal/10)).append(" تومان\n\nجزئیات اعضا:\n");
+        try(Cursor members=db.getMembers("")) {
+            while(members.moveToNext()) {
+                long id=members.getLong(0); int count=0, lc=0; long sum=0;
+                try(Cursor t=db.reportTransactions(id)) {
+                    while(t.moveToNext()) if("سهم عضویت ماهانه".equals(t.getString(3))) {count++;sum+=t.getLong(4);}
+                }
+                out.append(members.getString(2)).append(" ").append(members.getString(3))
+                   .append(" | ").append(members.getInt(5)==1?"فعال":"غیرفعال")
+                   .append("\nتعداد واریز سهم: ").append(count).append(" | جمع: ").append(money(sum/10)).append(" تومان\n");
+                try(Cursor l=db.reportLoans(id)) {
+                    while(l.moveToNext()) {
+                        lc++;
+                        out.append("تسهیلات: ").append(money(l.getLong(2)/10)).append(" تومان | تاریخ: ")
+                           .append(l.getString(4)).append(" | اقساط: ").append(l.getInt(3))
+                           .append(" | کارمزد: ").append(l.getDouble(6)).append("% | وضعیت: ").append(l.getString(5)).append("\n");
+                    }
+                }
+                out.append("تعداد تسهیلات عضو: ").append(lc).append("\n\n");
+            }
+        }
+        android.print.PrintManager pm=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
+        android.webkit.WebView web=new android.webkit.WebView(this);
+        web.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public void onPageFinished(android.webkit.WebView view,String url) {
+                pm.print("گزارش صندوق",view.createPrintDocumentAdapter("گزارش صندوق"),null);
+            }
+        });
+        String html="<html dir='rtl'><meta charset='UTF-8'><body style='font-family:sans-serif;white-space:pre-wrap;line-height:1.8'>"
+          +android.text.TextUtils.htmlEncode(out.toString())+"</body></html>";
+        web.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
     }
     private void report(long id,boolean sms) {
         String from="", to="", category="";
