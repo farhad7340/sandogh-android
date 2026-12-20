@@ -768,7 +768,7 @@ public class MainActivity extends Activity {
                     try(Cursor c=check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('members','loans','transactions')",null)) {
                         if(c.getCount()!=3) throw new java.io.IOException("نسخه پشتیبان معتبر نیست");
                     }
-                    if(check.getVersion()>3) throw new java.io.IOException("نسخه برنامه قدیمی است");
+                    if(check.getVersion()>4) throw new java.io.IOException("نسخه برنامه قدیمی است");
                 } finally { check.close(); }
                 db.close();
                 java.io.File target=getDatabasePath("sandogh_local.db");
@@ -798,21 +798,30 @@ public class MainActivity extends Activity {
     }
     private void showBackup() {
         base("پشتیبان‌گیری و بازیابی");
-        body.addView(text("برای نسخه آفلاین حافظه گوشی یا کارت حافظه را انتخاب کنید. برای نسخه آنلاین، در صورت نصب سرویس ابری، پوشه آن را در پنجره ذخیره انتخاب کنید.",16,ink,false));
-        body.addView(button("ذخیره نسخه پشتیبان",this::backup));
-        body.addView(button("بازیابی نسخه پشتیبان",()->{
-            new AlertDialog.Builder(this).setTitle("بازیابی")
-              .setMessage("بازیابی جایگزین اطلاعات فعلی می‌شود. ابتدا از اطلاعات فعلی پشتیبان بگیرید.")
-              .setNegativeButton("انصراف",null).setPositiveButton("انتخاب فایل",(d,w)->{
-                  android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
-                  i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,44);
-              }).show();
-        }));
+        body.addView(text("پشتیبان آفلاین",20,navy,true));
+        body.addView(text("ذخیره در حافظه گوشی یا کارت حافظه، بدون نیاز به اینترنت.",15,ink,false));
+        body.addView(button("ذخیره پشتیبان آفلاین",()->backup(false)));
+        body.addView(button("بازیابی پشتیبان آفلاین",this::restoreBackup));
+        body.addView(text("پشتیبان آنلاین",20,navy,true));
+        body.addView(text("برای ذخیره آنلاین، در پنجره انتخاب فایل، سرویس ابری مانند Google Drive یا OneDrive را انتخاب کنید. اتصال اینترنت و ورود به حساب آن سرویس لازم است.",15,ink,false));
+        body.addView(button("ذخیره پشتیبان در فضای ابری",()->backup(true)));
+        body.addView(button("بازیابی از فضای ابری",this::restoreBackup));
     }
-    private void backup() {
+    private void restoreBackup() {
+        new AlertDialog.Builder(this).setTitle("بازیابی نسخه پشتیبان")
+          .setMessage("بازیابی جایگزین اطلاعات فعلی می‌شود. ابتدا از اطلاعات فعلی پشتیبان بگیرید.")
+          .setNegativeButton("انصراف",null).setPositiveButton("انتخاب فایل",(d,w)->{
+              android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+              i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,44);
+          }).show();
+    }
+    private void backup(boolean online) {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
-        i.putExtra(android.content.Intent.EXTRA_TITLE,"sandogh-backup.db"); startActivityForResult(i,43);
+        i.putExtra(android.content.Intent.EXTRA_TITLE,online?"sandogh-online-backup.db":"sandogh-offline-backup.db");
+        if(online) toast("در پنجره بعد، سرویس فضای ابری را انتخاب کنید.");
+        else toast("در پنجره بعد، حافظه گوشی را انتخاب کنید.");
+        startActivityForResult(i,43);
     }
     private void showTransaction() { showTransaction(-1, false); }
     private void showTransaction(long preset, boolean withdrawal) {
