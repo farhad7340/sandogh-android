@@ -72,47 +72,63 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    private android.graphics.drawable.GradientDrawable panel(int color, int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color); d.setCornerRadius(dp(radius)); return d;
+    }
     private void base(String title) {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(pale);
-        TextView header = text("صندوق مهر و همبستگی قشم | " + title, 19, Color.WHITE, true);
-        header.setBackgroundColor(navy); header.setPadding(16, 20, 16, 20);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setBackgroundColor(Color.rgb(244,247,251));
+        TextView header = text(title, 23, Color.WHITE, true);
+        header.setBackgroundColor(navy); header.setPadding(dp(20),dp(20),dp(20),dp(20));
         root.addView(header);
-        ScrollView scroll = new ScrollView(this);
-        body = new LinearLayout(this); body.setPadding(16, 16, 16, 24);
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
+        body = new LinearLayout(this); body.setPadding(dp(16),dp(16),dp(16),dp(24));
         body.setOrientation(LinearLayout.VERTICAL); scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav = new LinearLayout(this); nav.setBackgroundColor(navy);
-        nav.setGravity(Gravity.CENTER);
-        nav.addView(button("داشبورد", this::showDashboard));
-        nav.addView(button("اعضا", this::showMembers));
-        nav.addView(button("عضو جدید", this::showAddMember));
+        nav.setGravity(Gravity.CENTER); nav.setPadding(dp(4),dp(6),dp(4),dp(6));
+        String[] labels={"خانه","اعضا","تسهیلات","تراکنش"};
+        Runnable[] actions={this::showDashboard,this::showMembers,this::showLoans,this::showTransactions};
+        for(int i=0;i<labels.length;i++){
+            TextView t=text(labels[i],14,Color.WHITE,true); t.setGravity(Gravity.CENTER);
+            t.setPadding(0,dp(12),0,dp(12)); final Runnable action=actions[i];
+            t.setOnClickListener(v->action.run()); nav.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        }
         root.addView(nav); setContentView(root);
     }
-
     private void card(String title, String value) {
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(16, 14, 16, 14); c.setBackgroundColor(Color.WHITE);
-        c.addView(text(title, 14, ink, false)); c.addView(text(value, 24, teal, true));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, 0, 0, 12); body.addView(c, lp);
+        c.setPadding(dp(18),dp(12),dp(18),dp(12)); c.setBackground(panel(Color.WHITE,18));
+        c.setElevation(dp(2));
+        c.addView(text(title,15,ink,false)); c.addView(text(value,26,Color.rgb(0,126,133),true));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,0,0,dp(12)); body.addView(c,lp);
     }
-
+    private void actionTile(String label, Runnable action) {
+        TextView t=text(label,17,navy,true); t.setBackground(panel(Color.WHITE,14));
+        t.setPadding(dp(18),dp(17),dp(18),dp(17)); t.setElevation(dp(1));
+        t.setOnClickListener(v->action.run());
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,0,0,dp(10)); body.addView(t,lp);
+    }
     private void showDashboard() {
-        base("داشبورد");
-        body.addView(text("خوش آمدید 👋", 22, navy, true));
-        body.addView(text("نمای کلی صندوق", 15, ink, false));
-        card("اعضای فعال", String.valueOf(db.getMemberCount()));
-        card("تسهیلات فعال", String.valueOf(db.getActiveLoanCount()));
-        card("کارمزد تسهیلات جدید", getFee() + " درصد");
-        body.addView(button("⚙ تنظیم کارمزد تسهیلات", this::showSettings));
-        body.addView(button("＋ ثبت عضو جدید", this::showAddMember));
-        body.addView(button("مدیریت اعضا و سهم ماهانه", this::showMembers));
-        body.addView(button("ثبت تسهیلات جدید", this::showLoan));
-        body.addView(button("ثبت تراکنش", this::showTransaction));
-        body.addView(button("فهرست تسهیلات", this::showLoans));
-        body.addView(button("فهرست تراکنش‌ها", this::showTransactions));
-        body.addView(text("اطلاعات صندوق روی همین گوشی ذخیره می‌شود.", 13, ink, false));
+        base("داشبورد صندوق");
+        TextView hero=text("صندوق مهر و همبستگی قشم\\nمدیریت مالی و اعضا",21,Color.WHITE,true);
+        hero.setBackground(panel(navy,22)); hero.setPadding(dp(20),dp(24),dp(20),dp(24));
+        body.addView(hero); body.addView(text("نمای کلی صندوق",18,navy,true));
+        card("اعضای فعال",String.valueOf(db.getMemberCount()));
+        card("تسهیلات فعال",String.valueOf(db.getActiveLoanCount()));
+        body.addView(text("دسترسی سریع",18,navy,true));
+        actionTile("＋ ثبت عضو جدید",this::showAddMember);
+        actionTile("مدیریت اعضا و سهم ماهانه",this::showMembers);
+        actionTile("ثبت تسهیلات جدید",this::showLoan);
+        actionTile("ثبت تراکنش",this::showTransaction);
+        actionTile("فهرست تسهیلات",this::showLoans);
+        actionTile("فهرست تراکنش‌ها",this::showTransactions);
+        actionTile("تنظیمات کارمزد",this::showSettings);
     }
 
     private void showSettings() {
