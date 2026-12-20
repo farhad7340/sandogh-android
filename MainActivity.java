@@ -32,9 +32,9 @@ public class MainActivity extends Activity {
     private int accentDark, accentLight, mid, light, soft;
     private static final String[] THEME_NAMES = {"سرمه‌ای و نارنجی", "بنفش و طلایی", "سبز تیره و سبز روشن"};
     private void loadTheme() {
-        int theme = prefs.getInt("theme", 0);
-        int[] primary = {0xff101d35, 0xff382052, 0xff123c35};
-        int[] secondary = {0xfff28a20, 0xffc48b22, 0xff22966c};
+        int theme = prefs.getInt("theme", 2);
+        int[] primary = {0xff101d35, 0xff382052, 0xff124c40};
+        int[] secondary = {0xfff28a20, 0xffc48b22, 0xff65c9a1};
         navy = primary[theme >= 0 && theme < 3 ? theme : 0];
         teal = secondary[theme >= 0 && theme < 3 ? theme : 0];
         accentDark = blend(navy, teal, 0.30f);
@@ -470,13 +470,13 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(3),dp(8),dp(3),dp(8));
             tile.setMinimumHeight(dp(104));
             if(i<labels.length) {
-                tile.setBackground(gradient(blend(navy,Color.WHITE,0.12f),blend(navy,Color.WHITE,0.20f),18));
-                int[] colors={0xfff28a20,0xffe6a02d,0xff2586c7,0xffd84d76,0xffe87929,0xff378eae};
+                tile.setBackground(gradient(blend(navy,Color.WHITE,0.82f),blend(teal,Color.WHITE,0.76f),18));
+                int[] colors={0xff22966c,0xff65c9a1,0xff168778,0xff4aab86,0xff26785c,0xff78bfa2};
                 TextView icon=text(symbols[i],26,Color.WHITE,true);
                 icon.setGravity(Gravity.CENTER);
                 icon.setBackground(gradient(colors[i%colors.length],blend(colors[i%colors.length],navy,0.25f),15));
                 tile.addView(icon,new LinearLayout.LayoutParams(dp(46),dp(46)));
-                TextView name=text(labels[i],13,Color.WHITE,true);
+                TextView name=text(labels[i],13,ink,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
                 tile.addView(name);
@@ -541,7 +541,7 @@ public class MainActivity extends Activity {
             View b = new View(this); b.setBackground(panel(second[i],8));
             row.addView(a,new LinearLayout.LayoutParams(dp(28),dp(28)));
             row.addView(b,new LinearLayout.LayoutParams(dp(28),dp(28)));
-            TextView label=text(THEME_NAMES[i]+(prefs.getInt("theme",0)==i?" ✓":""),16,ink,true);
+            TextView label=text(THEME_NAMES[i]+(prefs.getInt("theme",2)==i?" ✓":""),16,ink,true);
             row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
             row.setOnClickListener(v->{
                 prefs.edit().putInt("theme",selected).apply();
