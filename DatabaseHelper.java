@@ -59,7 +59,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return getWritableDatabase().insertOrThrow("emergency_points",null,v);
     }
     public Cursor emergencyRecords() {
-        return getReadableDatabase().rawQuery("SELECT recipient,points,happened_at,note FROM emergency_points ORDER BY happened_at DESC,id DESC",null);
+        return getReadableDatabase().rawQuery("SELECT recipient,points,happened_at,note,id FROM emergency_points ORDER BY happened_at DESC,id DESC",null);
     }
 
     private void createReceipts(SQLiteDatabase db) {
