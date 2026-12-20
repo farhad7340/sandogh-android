@@ -1,4 +1,3 @@
-
 name: Build Sandogh Android APK
 
 on:
@@ -96,7 +95,7 @@ jobs:
           ET.register_namespace('android',ns)
           tree=ET.parse(p)
           app=tree.getroot().find('application')
-          app.set('{'+ns+'}icon','@drawable/fund_logo')
+          app.set('{'+ns+'}icon','@mipmap/fund_launcher_adaptive')
           app.set('{'+ns+'}label','صندوق مهر و همبستگی قشم')
           tree.write(p,encoding='utf-8',xml_declaration=True)
           PY
@@ -108,7 +107,6 @@ jobs:
           python3 - <<'PY'
           import os
           from PIL import Image, ImageOps
-          import xml.etree.ElementTree as ET
           project=os.environ['PROJECT_DIR']
           res=os.path.join(project,'app/src/main/res')
           src=Image.open('fund_logo.webp').convert('RGB')
@@ -136,18 +134,29 @@ jobs:
         run: |
           set -eux
           DEST="$PROJECT_DIR/app/src/main/java/ir/sandogh/manager"
-
           test -f "$DEST/MainActivity.java"
           test -f "$DEST/DatabaseHelper.java"
-
           grep -q "showTransactions" "$DEST/MainActivity.java"
           grep -q "showLoan" "$DEST/MainActivity.java"
           grep -q "showTransaction" "$DEST/MainActivity.java"
           grep -q "showLoans" "$DEST/MainActivity.java"
           grep -q "int feePercent" "$DEST/DatabaseHelper.java"
           grep -q "l.fee_percent" "$DEST/DatabaseHelper.java"
-
           echo "Java files verified successfully."
+
+      - name: Install persistent debug signing key
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -eux
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "Missing repository Actions secret: ANDROID_DEBUG_KEYSTORE_BASE64"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
 
       - name: Build APK
         run: |
