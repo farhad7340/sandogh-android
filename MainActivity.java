@@ -148,6 +148,8 @@ public class MainActivity extends Activity {
         actionTile("اعضا و سهم ماهانه",this::showMembers);
         actionTile("فهرست تسهیلات",this::showLoans);
         actionTile("گردش تراکنش‌ها",this::showTransactions);
+        actionTile("گزارش اعضا و صندوق",this::showReports);
+        actionTile("پشتیبان‌گیری",this::backup);
         actionTile("تنظیمات کارمزد",this::showSettings);
     }
 
@@ -437,7 +439,63 @@ public class MainActivity extends Activity {
         }));
     }
 
+    private byte[] pendingReceipt;
+    private String pendingReceiptName;
+    private TextView receiptLabel;
+    private long receiptToExport;
+    private void chooseReceipt() {
+        android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,41);
+    }
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
+        super.onActivityResult(request,result,data);
+        if(result!=RESULT_OK || data==null || data.getData()==null) return;
+        android.net.Uri uri=data.getData();
+        try {
+            if(request==41) {
+                String name="receipt";
+                try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
+                    if(c!=null && c.moveToFirst()) {
+                        int k=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                        if(k>=0) name=c.getString(k);
+                    }
+                }
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)) {
+                    byte[] buf=new byte[8192]; int n;
+                    while((n=in.read(buf))!=-1) { if(out.size()+n>1000000) throw new java.io.IOException("حداکثر حجم رسید ۱ مگابایت است"); out.write(buf,0,n); }
+                }
+                pendingReceipt=out.toByteArray(); pendingReceiptName=name;
+                if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name);
+            } else if(request==42) {
+                try(Cursor c=db.receipt(receiptToExport)) {
+                    if(!c.moveToFirst()) throw new java.io.IOException("رسید پیدا نشد");
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)) { out.write(c.getBlob(1)); }
+                }
+                toast("رسید ذخیره شد.");
+            } else if(request==43) {
+                db.close();
+                try(java.io.InputStream in=new java.io.FileInputStream(getDatabasePath("sandogh_local.db"));
+                    java.io.OutputStream out=getContentResolver().openOutputStream(uri)) {
+                    byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
+                }
+                toast("نسخه پشتیبان ذخیره شد.");
+            }
+        } catch(Exception e) { toast("خطا: "+e.getMessage()); }
+    }
+    private void exportReceipt(long id,String name) {
+        receiptToExport=id;
+        android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
+        i.putExtra(android.content.Intent.EXTRA_TITLE,name); startActivityForResult(i,42);
+    }
+    private void backup() {
+        android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
+        i.putExtra(android.content.Intent.EXTRA_TITLE,"sandogh-backup.db"); startActivityForResult(i,43);
+    }
     private void showTransaction() {
+        pendingReceipt=null; pendingReceiptName=null;
         base("ثبت تراکنش");
         body.addView(text("ثبت دریافت یا پرداخت", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
@@ -456,6 +514,8 @@ public class MainActivity extends Activity {
         EditText value = field("مبلغ به تومان", InputType.TYPE_CLASS_NUMBER);
         EditText date = field("تاریخ تراکنش (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
         EditText note = field("توضیحات (اختیاری)", InputType.TYPE_CLASS_TEXT);
+        receiptLabel=text("رسیدی انتخاب نشده",14,ink,false); body.addView(receiptLabel);
+        body.addView(button("پیوست رسید پرداخت",this::chooseReceipt));
         body.addView(button("ذخیره تراکنش", () -> {
             long memberId = member.selectedId();
             long rial = tomanToRial(amount(value));
@@ -466,7 +526,13 @@ public class MainActivity extends Activity {
             if (!validDate(happenedAt)) { toast("تاریخ تراکنش را صحیح وارد کنید."); return; }
             long result = db.addTransaction(memberId, kind.getSelectedItem().toString(),
                     category.getSelectedItem().toString(), rial, happenedAt, description);
-            if (result != -1) { toast("تراکنش با موفقیت ثبت شد."); showTransactions(); }
+            if (result != -1) {
+                if(pendingReceipt!=null) {
+                    try { db.saveReceipt(result,pendingReceiptName,pendingReceipt); }
+                    catch(Exception ex) { toast("تراکنش ثبت شد ولی ذخیره رسید ناموفق بود."); return; }
+                }
+                toast("تراکنش با موفقیت ثبت شد."); showTransactions();
+            }
             else toast("ثبت تراکنش انجام نشد.");
         }));
     }
@@ -491,6 +557,57 @@ public class MainActivity extends Activity {
         body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
     }
 
+    private void showReports() {
+        base("گزارش صندوق");
+        body.addView(text("برای گزارش کلی، عضو را انتخاب نکنید.",15,ink,false));
+        MemberSelection member=memberPicker();
+        body.addView(button("گزارش کلی",()->report(-1,false)));
+        body.addView(button("گزارش عضو",()->{
+            long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,false);
+        }));
+        body.addView(button("ارسال گزارش عضو با پیامک",()->{
+            long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,true);
+        }));
+    }
+    private void report(long id,boolean sms) {
+        StringBuilder out=new StringBuilder("گزارش صندوق مهر و همبستگی قشم\n");
+        String phone="";
+        if(id>=0) try(Cursor c=db.getMember(id)) {
+            if(c.moveToFirst()) { out.append(c.getString(2)).append(" ").append(c.getString(3)).append("\n"); phone=c.getString(4); }
+        }
+        long received=0, paid=0;
+        out.append("تسهیلات:\n");
+        try(Cursor c=db.reportLoans(id)) {
+            while(c.moveToNext()) out.append(c.getString(0)).append(" ").append(c.getString(1))
+                .append(" | ").append(c.getString(4)).append(" | ").append(money(c.getLong(2)/10))
+                .append(" تومان | اقساط ").append(c.getInt(3)).append(" | ").append(c.getString(5)).append("\n");
+        }
+        out.append("گردش تراکنش‌ها:\n");
+        try(Cursor c=db.reportTransactions(id)) {
+            while(c.moveToNext()) {
+                long value=c.getLong(4)/10;
+                if("دریافت".equals(c.getString(2))) received+=value; else paid+=value;
+                out.append(c.getString(0)).append(" ").append(c.getString(1)).append(" | ")
+                  .append(c.getString(5)).append(" | ").append(c.getString(2)).append(" | ")
+                  .append(c.getString(3)).append(" | ").append(money(value)).append(" تومان\n");
+            }
+        }
+        out.append("جمع دریافت: ").append(money(received)).append(" تومان\nجمع پرداخت: ").append(money(paid)).append(" تومان");
+        if(sms) {
+            if(phone==null || phone.trim().isEmpty()){toast("شماره موبایل ثبت نشده است.");return;}
+            android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,
+                android.net.Uri.fromParts("smsto",phone,null));
+            i.putExtra("sms_body",out.toString());
+            try { startActivity(i); } catch(Exception e){toast("برنامه پیامک پیدا نشد.");}
+        } else {
+            new AlertDialog.Builder(this).setTitle("گزارش").setMessage(out.toString())
+                .setPositiveButton("بستن",null).setNeutralButton("اشتراک‌گذاری",(d,w)->{
+                    android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_TEXT,out.toString());
+                    startActivity(android.content.Intent.createChooser(i,"ارسال گزارش"));
+                }).show();
+        }
+    }
     private void showTransactions() {
         base("فهرست تراکنش‌ها");
         try (Cursor c = db.getTransactions()) {
@@ -504,6 +621,13 @@ public class MainActivity extends Activity {
                 view.setPadding(16, 18, 16, 18);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.setMargins(0, 8, 0, 8); body.addView(view, lp);
+                long tid=c.getLong(0);
+                try(Cursor receipt=db.receipt(tid)) {
+                    if(receipt.moveToFirst()) {
+                        String filename=receipt.getString(0);
+                        body.addView(button("دریافت رسید: "+filename,()->exportReceipt(tid,filename)));
+                    }
+                }
             }
         }
         body.addView(button("＋ ثبت تراکنش جدید", this::showTransaction));
