@@ -129,6 +129,18 @@ public class MainActivity extends Activity {
         super.onRestart();
         if (!unlocked) lockScreen(!prefs.contains("pin_hash"));
     }
+    @Override public void onBackPressed() {
+        if(!unlocked) { super.onBackPressed(); return; }
+        switch(currentPage) {
+            case "صندوق مهر و همبستگی قشم": super.onBackPressed(); break;
+            case "ثبت وام اضطراری": showEmergency(); break;
+            case "ثبت عضو جدید": showMembers(); break;
+            case "ثبت تسهیلات": showLoans(); break;
+            case "ثبت واریز به سپرده": case "ثبت برداشت از سپرده": showMembers(); break;
+            case "ثبت تراکنش": showTransactions(); break;
+            default: showDashboard(); break;
+        }
+    }
     private int getFee() { return prefs.getInt("loan_fee", 3); }
 
     private TextView text(String s, int size, int color, boolean bold) {
@@ -158,7 +170,9 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{start,end});
         d.setCornerRadius(dp(radius)); return d;
     }
+    private String currentPage="";
     private void base(String title) {
+        currentPage=title;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setBackgroundColor(Color.rgb(244,247,251));
@@ -744,6 +758,7 @@ public class MainActivity extends Activity {
     private void showLoan() { showLoan(-1); }
     private void showLoan(long preset) {
         base("ثبت تسهیلات");
+        pendingDocument=null; pendingDocumentName=null;
         body.addView(text("مشخصات تسهیلات", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
@@ -782,6 +797,8 @@ public class MainActivity extends Activity {
                 .setMessage("مبلغ تسهیلات: "+faNumber(p)+" تومان\nکارمزد: "+faNumber(fee)+" تومان\nمبلغ خالص پس از کسر کارمزد: "+faNumber(net)+" تومان\nتعداد اقساط: "+faNumber(n)+"\nمبلغ هر قسط (بر مبنای مبلغ اصل): "+faNumber(p/n)+" تومان")
                 .setPositiveButton("بستن",null).show();
         }));
+        documentLabel=text("درخواست تسهیلات: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
+        body.addView(button("پیوست درخواست تسهیلات",this::chooseDocument));
         body.addView(button("ثبت تسهیلات", () -> {
             long memberId = member.selectedId();
             long principalToman = amount(principal);
@@ -798,15 +815,22 @@ public class MainActivity extends Activity {
             }
             if (!validDate(paidAt)) { toast("تاریخ پرداخت را صحیح وارد کنید."); return; }
             long result = db.addLoan(memberId, principalRial, installments, months, paidAt, getFee());
-            if (result != -1) { toast("تسهیلات با موفقیت ثبت شد."); showLoans(); }
+            if (result != -1) { if(pendingDocument!=null) { try { db.saveDocument("loan",result,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("وام ثبت شد ولی ذخیره پیوست ناموفق بود."); } } toast("تسهیلات با موفقیت ثبت شد."); showLoans(); }
             else toast("ثبت تسهیلات انجام نشد.");
         }));
     }
 
+    private byte[] pendingDocument;
+    private String pendingDocumentName;
+    private TextView documentLabel;
     private byte[] pendingReceipt;
     private String pendingReceiptName;
     private TextView receiptLabel;
     private long receiptToExport;
+    private void chooseDocument() {
+        android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,45);
+    }
     private void chooseReceipt() {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,41);
@@ -816,7 +840,7 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         android.net.Uri uri=data.getData();
         try {
-            if(request==41) {
+            if(request==41 || request==45) {
                 String name="receipt";
                 try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
                     if(c!=null && c.moveToFirst()) {
@@ -829,8 +853,8 @@ public class MainActivity extends Activity {
                     byte[] buf=new byte[8192]; int n;
                     while((n=in.read(buf))!=-1) { if(out.size()+n>1000000) throw new java.io.IOException("حداکثر حجم رسید ۱ مگابایت است"); out.write(buf,0,n); }
                 }
-                pendingReceipt=out.toByteArray(); pendingReceiptName=name;
-                if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name);
+                if(request==45) { pendingDocument=out.toByteArray(); pendingDocumentName=name; if(documentLabel!=null) documentLabel.setText("پیوست: "+name); }
+                else { pendingReceipt=out.toByteArray(); pendingReceiptName=name; if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name); }
             } else if(request==42) {
                 try(Cursor c=db.receipt(receiptToExport)) {
                     if(!c.moveToFirst()) throw new java.io.IOException("رسید پیدا نشد");
@@ -851,7 +875,7 @@ public class MainActivity extends Activity {
                     try(Cursor c=check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('members','loans','transactions')",null)) {
                         if(c.getCount()!=3) throw new java.io.IOException("نسخه پشتیبان معتبر نیست");
                     }
-                    if(check.getVersion()>4) throw new java.io.IOException("نسخه برنامه قدیمی است");
+                    if(check.getVersion()>5) throw new java.io.IOException("نسخه برنامه قدیمی است");
                 } finally { check.close(); }
                 db.close();
                 java.io.File target=getDatabasePath("sandogh_local.db");
@@ -1121,16 +1145,19 @@ public class MainActivity extends Activity {
         }
         out.append("جمع دریافت: ").append(money(received)).append(" تومان\nجمع پرداخت: ").append(money(paid)).append(" تومان");
         if(sms) {
+            if(id>=0) { String name=""; try(Cursor c=db.getMember(id)) { if(c.moveToFirst()) name=c.getString(2)+" "+c.getString(3); }
+                out=new StringBuilder("صندوق مهر و همبستگی قشم\n").append(name).append("\nجمع دریافت: ").append(money(received)).append(" تومان\nجمع پرداخت: ").append(money(paid)).append(" تومان"); }
             if(phone==null || phone.trim().isEmpty()){toast("شماره موبایل ثبت نشده است.");return;}
             android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,
                 android.net.Uri.fromParts("smsto",phone,null));
             i.putExtra("sms_body",out.toString());
             try { startActivity(i); } catch(Exception e){toast("برنامه پیامک پیدا نشد.");}
         } else {
-            new AlertDialog.Builder(this).setTitle("گزارش").setMessage(out.toString())
+            final String reportText=out.toString();
+            new AlertDialog.Builder(this).setTitle("گزارش").setMessage(reportText)
                 .setPositiveButton("بستن",null).setNeutralButton("اشتراک‌گذاری",(d,w)->{
                     android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SEND);
-                    i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_TEXT,out.toString());
+                    i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_TEXT,reportText);
                     startActivity(android.content.Intent.createChooser(i,"ارسال گزارش"));
                 }).show();
         }
@@ -1155,17 +1182,21 @@ public class MainActivity extends Activity {
     }
     private void addEmergency() {
         base("ثبت وام اضطراری");
+        pendingDocument=null; pendingDocumentName=null;
         body.addView(text("نام دریافت‌کننده را وارد کنید؛ ثبت برای گزارش است و تراکنش مالی ایجاد نمی‌کند.",15,ink,false));
         EditText recipient=field("نام و نام خانوادگی دریافت‌کننده",InputType.TYPE_CLASS_TEXT);
         EditText points=field("مبلغ امتیاز منتقل‌شده",InputType.TYPE_CLASS_NUMBER);
         EditText date=field("تاریخ انتقال",InputType.TYPE_CLASS_TEXT);
         EditText note=field("یادداشت و توضیحات (اختیاری)",InputType.TYPE_CLASS_TEXT);
+        documentLabel=text("درخواست وام اضطراری: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
+        body.addView(button("پیوست درخواست وام اضطراری",this::chooseDocument));
         body.addView(button("ذخیره انتقال امتیاز",()->{
             String name=recipient.getText().toString().trim();
             String day=toEnglishDigits(date.getText().toString().trim());
             long n=amount(points);
             if(name.isEmpty() || n<=0 || !validDate(day)) { toast("نام، تعداد امتیاز و تاریخ را صحیح وارد کنید."); return; }
-            db.addEmergency(name,n,day,note.getText().toString().trim());
+            long id=db.addEmergency(name,n,day,note.getText().toString().trim());
+            if(pendingDocument!=null) try { db.saveDocument("emergency",id,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("ذخیره پیوست ناموفق بود."); }
             toast("انتقال امتیاز ثبت شد."); showEmergency();
         }));
         body.addView(button("بازگشت به سوابق",this::showEmergency));
