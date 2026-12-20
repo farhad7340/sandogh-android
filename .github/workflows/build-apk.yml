@@ -82,6 +82,7 @@ jobs:
           set -eux
           RES="$PROJECT_DIR/app/src/main/res"
           mkdir -p "$RES/drawable-nodpi"
+          rm -f "$RES/drawable-nodpi/fund_logo.jpg" "$RES/drawable-nodpi/fund_logo.png"
           cp fund_logo.webp "$RES/drawable-nodpi/fund_logo.webp"
           python3 - <<'PY'
           import os, xml.etree.ElementTree as ET
