@@ -699,7 +699,7 @@ public class MainActivity extends Activity {
                     TextView item=text(name+"\nکد ملی: "+masked+"\nموبایل: "+(c.getString(4)==null?"":c.getString(4))
                         +"\nسهم ماهانه: "+money(monthly)+" تومان"
                         +"\nنوبت‌های واریز: "+money(stats[0])
-                        +"\nموجودی اندوخته: "+money(stats[1]/10)+" تومان"
+                        +"\nموجودی اندوخته: "+money(stats[1])+" تومان"
                         +"\nتسهیلات فعال: "+money(activePrincipal/10)+" تومان"
                         +"\nمانده بدهی وام: "+money(remainingDebt/10)+" تومان"
                         +(active?"":"\nعضویت لغوشده"),15,ink,true);
