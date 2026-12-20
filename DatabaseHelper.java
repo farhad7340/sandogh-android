@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "sandogh_local.db";
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -22,12 +22,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE contribution_rates (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, amount_toman INTEGER NOT NULL, effective_from TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
         createReceipts(db);
         createEmergency(db);
+        createDocuments(db);
         db.execSQL("CREATE INDEX idx_members_name ON members(last_name, first_name)");
         db.execSQL("CREATE INDEX idx_transactions_member_date ON transactions(member_id, happened_at)");
         db.execSQL("CREATE INDEX idx_contribution_member_date ON contribution_rates(member_id, effective_from)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 5) createDocuments(db);
         if (oldVersion < 4) createEmergency(db);
         if (oldVersion < 3) createReceipts(db);
         if (oldVersion < 2) {
@@ -36,14 +38,25 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
+    private void createDocuments(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS documents (type TEXT NOT NULL, record_id INTEGER NOT NULL, filename TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY(type,record_id))");
+    }
+    public void saveDocument(String type,long id,String filename,byte[] data) {
+        ContentValues v=new ContentValues(); v.put("type",type); v.put("record_id",id);
+        v.put("filename",filename); v.put("data",data);
+        getWritableDatabase().insertOrThrow("documents",null,v);
+    }
+    public Cursor document(String type,long id) {
+        return getReadableDatabase().rawQuery("SELECT filename,data FROM documents WHERE type=? AND record_id=?",new String[]{type,String.valueOf(id)});
+    }
     private void createEmergency(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS emergency_points (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT NOT NULL, points INTEGER NOT NULL, happened_at TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL)");
     }
-    public void addEmergency(String recipient, long points, String date, String note) {
+    public long addEmergency(String recipient, long points, String date, String note) {
         ContentValues v=new ContentValues();
         v.put("recipient",recipient); v.put("points",points); v.put("happened_at",date);
         v.put("note",note); v.put("created_at",now());
-        getWritableDatabase().insertOrThrow("emergency_points",null,v);
+        return getWritableDatabase().insertOrThrow("emergency_points",null,v);
     }
     public Cursor emergencyRecords() {
         return getReadableDatabase().rawQuery("SELECT recipient,points,happened_at,note FROM emergency_points ORDER BY happened_at DESC,id DESC",null);
