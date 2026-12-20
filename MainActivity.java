@@ -349,12 +349,32 @@ public class MainActivity extends Activity {
     }
     private void showDashboard() {
         base("صندوق مهر و همبستگی قشم");
-        body.setBackgroundColor(navy);
-        body.setPadding(dp(10),dp(8),dp(10),dp(20));
-        TextView date=text("امروز، "+todayPersian(),15,Color.WHITE,true);
+        body.setBackgroundColor(pale);
+        body.setPadding(dp(12),dp(10),dp(12),dp(20));
+        LinearLayout brand=new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setGravity(Gravity.CENTER);
+        brand.setPadding(dp(12),dp(14),dp(12),dp(14));
+        brand.setBackground(gradient(navy,accentDark,22));
+        brand.setElevation(dp(3));
+        int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
+        if(logoId!=0) {
+            android.widget.ImageView logo=new android.widget.ImageView(this);
+            logo.setImageResource(logoId);
+            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            brand.addView(logo,new LinearLayout.LayoutParams(dp(88),dp(76)));
+        }
+        TextView brandTitle=text("سامانه مدیریت صندوق",20,Color.WHITE,true);
+        brandTitle.setGravity(Gravity.CENTER);
+        brand.addView(brandTitle);
+        body.addView(brand,new LinearLayout.LayoutParams(-1,-2));
+        TextView date=text(todayPersian(),15,ink,true);
         date.setGravity(Gravity.CENTER);
-        date.setBackground(panel(accentDark,14));
-        body.addView(date,new LinearLayout.LayoutParams(-1,-2));
+        date.setBackground(panel(light,14));
+        date.setPadding(0,dp(6),0,dp(6));
+        LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-1,-2);
+        dateParams.setMargins(0,dp(8),0,dp(8));
+        body.addView(date,dateParams);
         long deposits=0, withdrawals=0, principal=0, received=0, paid=0;
         long repayments=0, transactionCount=0, depositCount=0, repaymentCount=0, loanCount=0;
         try(Cursor c=db.reportTransactions(-1)) {
@@ -397,7 +417,7 @@ public class MainActivity extends Activity {
         body.addView(stats);
         dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
         dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
-        body.addView(text("خدمات صندوق",20,Color.WHITE,true));
+        body.addView(text("خدمات صندوق",20,ink,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
             "ثبت تسهیلات","فهرست تسهیلات","وام اضطراری و انتقال امتیاز","گزارش اعضا و صندوق",
             "پشتیبان‌گیری و بازیابی","تنظیمات کارمزد و رمز"},
