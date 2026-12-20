@@ -17,6 +17,7 @@ import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -171,30 +172,101 @@ public class MainActivity extends Activity {
         d.setCornerRadius(dp(radius)); return d;
     }
     private String currentPage="";
+    private android.widget.PopupWindow drawerWindow;
     private void base(String title) {
         currentPage=title;
-        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackgroundColor(Color.rgb(229,239,247));
-        TextView header = text(title, 23, Color.WHITE, true);
-        header.setBackground(gradient(navy,Color.rgb(0,105,125),0)); header.setPadding(dp(20),dp(20),dp(20),dp(20));        root.addView(header);        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
-        body = new LinearLayout(this); body.setPadding(dp(16),dp(16),dp(16),dp(24));
-        body.setOrientation(LinearLayout.VERTICAL); scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav = new LinearLayout(this); nav.setBackgroundColor(navy);
-        nav.setGravity(Gravity.CENTER); nav.setPadding(dp(4),dp(6),dp(4),dp(6)); nav.setElevation(dp(8));
-        String[] labels={"خانه","اعضا","تسهیلات","تراکنش"};
-        Runnable[] actions={this::showDashboard,this::showMembers,this::showLoans,this::showTransactions};
-        for(int i=0;i<labels.length;i++){
-            TextView t=text(labels[i],14,Color.WHITE,true); t.setGravity(Gravity.CENTER);
-            t.setPadding(0,dp(12),0,dp(12));
-            boolean selected=(i==0 && title.equals("صندوق مهر و همبستگی قشم")) || (i==1 && title.equals("اعضا")) || (i==2 && title.equals("فهرست تسهیلات")) || (i==3 && title.equals("گردش تراکنش‌ها"));
-            if(selected) { t.setBackground(panel(Color.rgb(0,115,123),12)); t.setTextColor(Color.WHITE); }
-            else t.setTextColor(Color.rgb(191,211,222));
-            final Runnable action=actions[i];
-            t.setOnClickListener(v->action.run()); nav.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        root.setBackgroundColor(Color.rgb(232,239,245));
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(10),dp(8),dp(12),dp(8));
+        header.setBackground(gradient(Color.rgb(0,77,79),Color.rgb(0,132,116),0));
+        TextView menu=text("☰",29,Color.WHITE,true);
+        menu.setGravity(Gravity.CENTER);
+        header.addView(menu,new LinearLayout.LayoutParams(dp(54),dp(52)));
+        TextView heading=text(title,20,Color.WHITE,true);
+        heading.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        header.addView(heading,new LinearLayout.LayoutParams(0,dp(52),1));
+        menu.setOnClickListener(v->openDrawer());
+        root.addView(header);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        body=new LinearLayout(this);
+        body.setPadding(dp(14),dp(14),dp(14),dp(24));
+        body.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(body);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);
+    }
+    private void openDrawer() {
+        if(drawerWindow!=null && drawerWindow.isShowing()) { drawerWindow.dismiss(); return; }
+        LinearLayout drawer=new LinearLayout(this);
+        drawer.setOrientation(LinearLayout.VERTICAL);
+        drawer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        drawer.setBackgroundColor(Color.WHITE);
+        LinearLayout top=new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setGravity(Gravity.CENTER);
+        top.setPadding(dp(16),dp(22),dp(16),dp(18));
+        top.setBackground(gradient(Color.rgb(0,67,70),Color.rgb(0,137,119),0));
+        int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
+        if(logoId!=0) {
+            android.widget.ImageView logo=new android.widget.ImageView(this);
+            logo.setImageResource(logoId);
+            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            top.addView(logo,new LinearLayout.LayoutParams(dp(76),dp(76)));
         }
-        root.addView(nav); setContentView(root);
+        TextView brand=text("صندوق مهر و همبستگی قشم",20,Color.WHITE,true);
+        brand.setGravity(Gravity.CENTER);
+        top.addView(brand);
+        TextView date=text("امروز، "+todayPersian(),14,Color.WHITE,false);
+        date.setGravity(Gravity.CENTER);
+        date.setBackground(panel(Color.rgb(0,105,99),30));
+        LinearLayout.LayoutParams dateLp=new LinearLayout.LayoutParams(-1,-2);
+        dateLp.setMargins(0,dp(12),0,0);
+        top.addView(date,dateLp);
+        drawer.addView(top);
+        ScrollView menuScroll=new ScrollView(this);
+        LinearLayout items=new LinearLayout(this);
+        items.setOrientation(LinearLayout.VERTICAL);
+        items.setPadding(dp(10),dp(10),dp(10),dp(14));
+        addDrawerItem(items,"صفحه اصلی","⌂",this::showDashboard);
+        addDrawerItem(items,"اعضا","♟",this::showMembers);
+        addDrawerItem(items,"ثبت عضو جدید","＋",this::showAddMember);
+        addDrawerItem(items,"ثبت تسهیلات","٪",this::showLoan);
+        addDrawerItem(items,"فهرست تسهیلات و وام‌ها","▣",this::showLoans);
+        addDrawerItem(items,"وام اضطراری و انتقال امتیاز","⇄",this::showEmergency);
+        addDrawerItem(items,"ثبت تراکنش","↔",this::showTransaction);
+        addDrawerItem(items,"گردش تراکنش‌ها","≡",this::showTransactions);
+        addDrawerItem(items,"گزارش اعضا و صندوق","▦",this::showReports);
+        addDrawerItem(items,"پشتیبان‌گیری و بازیابی","☁",this::showBackup);
+        addDrawerItem(items,"تنظیمات کارمزد و رمز","⚙",this::showSettings);
+        menuScroll.addView(items);
+        drawer.addView(menuScroll,new LinearLayout.LayoutParams(-1,0,1));
+        drawerWindow=new android.widget.PopupWindow(drawer,(int)(getResources().getDisplayMetrics().widthPixels*0.82),-1,true);
+        drawerWindow.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.WHITE));
+        drawerWindow.setElevation(dp(16));
+        drawerWindow.setOutsideTouchable(true);
+        drawerWindow.setAnimationStyle(android.R.style.Animation_Dialog);
+        drawerWindow.showAtLocation(root,Gravity.RIGHT|Gravity.TOP,0,0);
+    }
+    private void addDrawerItem(LinearLayout parent,String label,String symbol,Runnable action) {
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12),dp(10),dp(12),dp(10));
+        TextView icon=text(symbol,23,Color.rgb(0,119,124),true);
+        icon.setGravity(Gravity.CENTER);
+        row.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        TextView name=text(label,17,ink,false);
+        name.setPadding(dp(10),0,dp(4),0);
+        row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        row.setOnClickListener(v->{ if(drawerWindow!=null) drawerWindow.dismiss(); action.run(); });
+        parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        View line=new View(this);
+        line.setBackgroundColor(Color.rgb(232,237,240));
+        parent.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
     }
     private void card(String title, String value) {
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
@@ -315,24 +387,44 @@ public class MainActivity extends Activity {
         finance.setOnClickListener(v->showReports());
         LinearLayout.LayoutParams financeLp=new LinearLayout.LayoutParams(-1,-2);
         financeLp.setMargins(0,dp(8),0,dp(10)); body.addView(finance,financeLp);
-        body.addView(text("نمای کلی",19,navy,true));
+        body.addView(text("نمای کلی صندوق",20,navy,true));
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.addView(stats);
         dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
         dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
-        body.addView(text("عملیات صندوق",19,navy,true));
-        actionTile("＋  ثبت عضو جدید",this::showAddMember);
-        actionTile("＋  ثبت تسهیلات",this::showLoan);
-        actionTile("＋  ثبت تراکنش",this::showTransaction);
-        actionTile("وام‌های اضطراری | انتقال امتیاز",this::showEmergency);
-        body.addView(text("مدیریت و گزارش",19,navy,true));
-        actionTile("اعضا و سهم ماهانه",this::showMembers);
-        actionTile("فهرست تسهیلات",this::showLoans);
-        actionTile("گردش تراکنش‌ها",this::showTransactions);
-        actionTile("گزارش اعضا و صندوق",this::showReports);
-        actionTile("پشتیبان‌گیری و بازیابی",this::showBackup);
-        actionTile("تنظیمات کارمزد",this::showSettings);
+        addHomeFinanceCard("موجودی و سرمایه صندوق",
+            "جمع کل دریافتی‌ها: "+faNumber(received/10)+" تومان",
+            "جمع کل پرداختی‌ها: "+faNumber(paid/10)+" تومان",
+            "مانده سهام عضویت: "+faNumber((deposits-withdrawals)/10)+" تومان");
+        addHomeFinanceCard("سپرده‌ها",
+            "واریز سهم عضویت: "+faNumber(deposits/10)+" تومان",
+            "برداشت و عودت: "+faNumber(withdrawals/10)+" تومان",
+            "تعداد واریزی‌ها: "+faNumber(depositCount)+" نوبت");
+        addHomeFinanceCard("تسهیلات و بازپرداخت",
+            "مجموع تسهیلات ثبت‌شده: "+faNumber(principal/10)+" تومان",
+            "تعداد تسهیلات: "+faNumber(loanCount)+" فقره",
+            "اقساط وصول‌شده: "+faNumber(repayments/10)+" تومان");
+        addHomeFinanceCard("گردش مالی",
+            "تعداد کل تراکنش‌ها: "+faNumber(transactionCount),
+            "تعداد اقساط وصول‌شده: "+faNumber(repaymentCount)+" نوبت",
+            "برای گزارش‌های کامل، از منوی کناری استفاده کنید");
+
+    }
+
+    private void addHomeFinanceCard(String title,String line1,String line2,String line3) {
+        LinearLayout c=new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(16),dp(12),dp(16),dp(12));
+        c.setBackground(panel(Color.WHITE,18));
+        c.setElevation(dp(2));
+        c.addView(text(title,18,Color.rgb(0,91,99),true));
+        c.addView(text(line1,15,ink,false));
+        c.addView(text(line2,15,ink,false));
+        c.addView(text(line3,15,Color.rgb(0,125,132),true));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,0,0,dp(12));
+        body.addView(c,lp);
     }
 
     private void dashboardStat(LinearLayout parent,String label,String value,Runnable action) {
@@ -357,8 +449,7 @@ public class MainActivity extends Activity {
                 String p = next.getText().toString();
                 if (!checkPin(old.getText().toString()) || p.length()<4 || !p.equals(again.getText().toString())) { toast("رمزها را بررسی کنید."); return; }
                 savePin(p); toast("رمز تغییر کرد.");            }).show();
-    }
-    private void showSettings() {
+    }    private void showSettings() {
         base("تنظیمات صندوق");
         body.addView(button(prefs.getBoolean("pin_disabled",false) ? "فعال کردن رمز ورود" : "غیرفعال کردن رمز ورود", () -> {
             if(prefs.getBoolean("pin_disabled",false)) {
@@ -537,8 +628,7 @@ public class MainActivity extends Activity {
                     total+=c.getLong(4);
                     body.addView(text("پرداخت: "+money(c.getLong(4)/10)+" تومان\nتاریخ: "+c.getString(5),15,ink,false));                }
             }
-        } else {
-            try(Cursor c=db.reportTransactions(id)) {
+        } else {            try(Cursor c=db.reportTransactions(id)) {
                 while(c.moveToNext()) {
                     String kind=c.getString(2),cat=c.getString(3);
                     boolean match=type==0?"دریافت".equals(kind)&&"سهم عضویت ماهانه".equals(cat):
@@ -717,8 +807,7 @@ public class MainActivity extends Activity {
             long value = amount(newAmount);            String date = toEnglishDigits(effective.getText().toString().trim());
             if (value <= 0) { toast("مبلغ جدید باید بیشتر از صفر باشد."); return; }
             if (!validDate(date)) { toast("تاریخ را به شکل سال/ماه/روز وارد کنید."); return; }
-            if (db.addContributionRate(memberId, value, date)) {
-                toast("مبلغ سهم ماهانه تغییر کرد."); showMemberDetails(memberId);
+            if (db.addContributionRate(memberId, value, date)) {                toast("مبلغ سهم ماهانه تغییر کرد."); showMemberDetails(memberId);
             } else toast("تغییر ثبت نشد. تاریخ نباید از آخرین تغییر قدیمی‌تر باشد.");
         }));
     }
@@ -897,8 +986,7 @@ public class MainActivity extends Activity {
                     try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)) { out.write(c.getBlob(1)); }
                 }
                 toast("رسید ذخیره شد.");
-            } else if(request==44) {
-                java.io.File temp=new java.io.File(getCacheDir(),"restore-check.db");
+            } else if(request==44) {                java.io.File temp=new java.io.File(getCacheDir(),"restore-check.db");
                 try(java.io.InputStream in=getContentResolver().openInputStream(uri);
                     java.io.OutputStream out=new java.io.FileOutputStream(temp)) {
                     byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
@@ -1077,8 +1165,7 @@ public class MainActivity extends Activity {
         String digits="۰۱۲۳۴۵۶۷۸۹"; StringBuilder b=new StringBuilder();
         for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
         return b.toString();
-    }
-    private String fundSummary() {
+    }    private String fundSummary() {
         long members=0, active=0, loans=0, open=0, principal=0, deposits=0, withdrawals=0, received=0, paid=0, repayments=0;
         try(Cursor c=db.getMembers("")) {
             while(c.moveToNext()) { members++; if(c.getInt(5)==1) active++; }
@@ -1257,8 +1344,7 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("گزارش").setMessage(reportText)
                 .setPositiveButton("بستن",null).setNeutralButton("اشتراک‌گذاری",(d,w)->{
                     android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SEND);
-                    i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_TEXT,reportText);
-                    startActivity(android.content.Intent.createChooser(i,"ارسال گزارش"));
+                    i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_TEXT,reportText);                    startActivity(android.content.Intent.createChooser(i,"ارسال گزارش"));
                 }).show();
         }    }
     private void showEmergency() {
