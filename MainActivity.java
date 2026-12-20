@@ -51,7 +51,8 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this);
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
-        if (prefs.contains("pin_hash")) lockScreen(false);
+        if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showDashboard(); }
+        else if (prefs.contains("pin_hash")) lockScreen(false);
         else lockScreen(true);
     }
 
@@ -122,7 +123,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onStop() {
         super.onStop();
-        if (unlocked && !isChangingConfigurations()) unlocked = false;
+        // Keep the current session and form intact when returning from another app.
     }
     @Override protected void onRestart() {
         super.onRestart();
@@ -332,7 +333,20 @@ public class MainActivity extends Activity {
     }
     private void showSettings() {
         base("تنظیمات صندوق");
-        body.addView(button("تغییر رمز ورود", this::changePin));
+        body.addView(button(prefs.getBoolean("pin_disabled",false) ? "فعال کردن رمز ورود" : "غیرفعال کردن رمز ورود", () -> {
+            if(prefs.getBoolean("pin_disabled",false)) {
+                prefs.edit().remove("pin_disabled").remove("pin_hash").remove("pin_salt").putBoolean("fingerprint",false).apply();
+                lockScreen(true);
+            } else {
+                EditText pin=pinField("رمز فعلی");
+                new AlertDialog.Builder(this).setTitle("غیرفعال کردن رمز ورود").setView(pin)
+                    .setNegativeButton("انصراف",null).setPositiveButton("تأیید",(d,w)->{
+                        if(!checkPin(pin.getText().toString())) { toast("رمز نادرست است."); return; }
+                        prefs.edit().putBoolean("pin_disabled",true).putBoolean("fingerprint",false).apply(); showSettings();
+                    }).show();
+            }
+        }));
+        if(!prefs.getBoolean("pin_disabled",false)) body.addView(button("تغییر رمز ورود", this::changePin));
         body.addView(button(prefs.getBoolean("fingerprint", false) ? "غیرفعال کردن اثر انگشت" : "فعال کردن اثر انگشت", () -> {
             if (prefs.getBoolean("fingerprint", false)) prefs.edit().putBoolean("fingerprint", false).apply();
             else {
@@ -759,6 +773,15 @@ public class MainActivity extends Activity {
         setOptions(count,new String[]{"12","18","24","30","36","40","48"}); body.addView(count);
         EditText date = field("تاریخ پرداخت تسهیلات (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
         body.addView(text("کارمزد این تسهیلات: " + getFee() + " درصد", 16, teal, true));
+        body.addView(button("محاسبه اقساط و کارمزد", () -> {
+            long p=amount(principal); int n=Integer.parseInt(count.getSelectedItem().toString());
+            if(p<=0 || n<=0) { toast("مبلغ و تعداد اقساط را وارد کنید."); return; }
+            long fee=java.math.BigInteger.valueOf(p).multiply(java.math.BigInteger.valueOf(getFee())).divide(java.math.BigInteger.valueOf(100)).longValue();
+            long net=p-fee;
+            new AlertDialog.Builder(this).setTitle("محاسبه تسهیلات")
+                .setMessage("مبلغ تسهیلات: "+faNumber(p)+" تومان\nکارمزد: "+faNumber(fee)+" تومان\nمبلغ خالص پس از کسر کارمزد: "+faNumber(net)+" تومان\nتعداد اقساط: "+faNumber(n)+"\nمبلغ هر قسط (بر مبنای مبلغ اصل): "+faNumber(p/n)+" تومان")
+                .setPositiveButton("بستن",null).show();
+        }));
         body.addView(button("ثبت تسهیلات", () -> {
             long memberId = member.selectedId();
             long principalToman = amount(principal);
@@ -901,7 +924,7 @@ public class MainActivity extends Activity {
         ArrayAdapter<String> ca = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, categories);
         ca.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         category.setAdapter(ca); body.addView(category); if(withdrawal) category.setSelection(3);
-        if(preset>=0) { kind.setEnabled(false); category.setEnabled(false); }
+        // Preset selections remain editable.
         if(preset>=0) selectMember(member,preset);
         EditText value = field("مبلغ به تومان", InputType.TYPE_CLASS_NUMBER);
         EditText date = field("تاریخ تراکنش (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
@@ -1122,7 +1145,7 @@ public class MainActivity extends Activity {
         try(Cursor c=db.emergencyRecords()) {
             while(c.moveToNext()) {
                 count++; total+=c.getLong(1);
-                TextView t=text(c.getString(0)+"\nامتیاز منتقل‌شده: "+faNumber(c.getLong(1))+
+                TextView t=text(c.getString(0)+"\nمبلغ امتیاز منتقل‌شده: "+faNumber(c.getLong(1))+
                     "\nتاریخ: "+c.getString(2)+"\nیادداشت: "+c.getString(3),16,ink,false);
                 t.setBackground(panel(Color.WHITE,12)); body.addView(t);
             }
@@ -1134,7 +1157,7 @@ public class MainActivity extends Activity {
         base("ثبت وام اضطراری");
         body.addView(text("نام دریافت‌کننده را وارد کنید؛ ثبت برای گزارش است و تراکنش مالی ایجاد نمی‌کند.",15,ink,false));
         EditText recipient=field("نام و نام خانوادگی دریافت‌کننده",InputType.TYPE_CLASS_TEXT);
-        EditText points=field("تعداد امتیاز منتقل‌شده",InputType.TYPE_CLASS_NUMBER);
+        EditText points=field("مبلغ امتیاز منتقل‌شده",InputType.TYPE_CLASS_NUMBER);
         EditText date=field("تاریخ انتقال",InputType.TYPE_CLASS_TEXT);
         EditText note=field("یادداشت و توضیحات (اختیاری)",InputType.TYPE_CLASS_TEXT);
         body.addView(button("ذخیره انتقال امتیاز",()->{
