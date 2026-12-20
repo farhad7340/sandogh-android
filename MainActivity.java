@@ -377,37 +377,29 @@ public class MainActivity extends Activity {
                 long value=c.getLong(4);
                 boolean incoming="دریافت".equals(c.getString(2));
                 if(incoming) received+=value; else paid+=value;
-                if(incoming && "سهم عضویت ماهانه".equals(c.getString(3))) {
-                    deposits+=value;
-                    depositCount++;
-                }
-                if(incoming && "پرداخت قسط تسهیلات".equals(c.getString(3))) {
-                    repayments+=value;
-                    repaymentCount++;
-                }
+                if(incoming && "سهم عضویت ماهانه".equals(c.getString(3))) { deposits+=value; depositCount++; }
+                if(incoming && "پرداخت قسط تسهیلات".equals(c.getString(3))) { repayments+=value; repaymentCount++; }
                 if(!incoming && "عودت مانده سهام عضویت".equals(c.getString(3))) withdrawals+=value;
             }
         }
         try(Cursor c=db.reportLoans(-1)) {
             while(c.moveToNext()) { principal+=c.getLong(2); loanCount++; }
         }
-        LinearLayout finance=new LinearLayout(this);
-        finance.setOrientation(LinearLayout.VERTICAL);
-        finance.setBackground(gradient(navy,accentDark,22));
-        finance.setPadding(dp(16),dp(12),dp(16),dp(12));
-        finance.setElevation(dp(3));
-        TextView fl=text("خلاصه مالی صندوق",19,Color.WHITE,true); finance.addView(fl);
-        TextView balance=text("مانده سهام عضویت: "+faNumber((deposits-withdrawals)/10)+" تومان",20,Color.WHITE,true);
-        finance.addView(balance);
-        finance.addView(text("جمع کل دریافتی‌ها: "+faNumber(received/10)+" تومان",15,light,false));
-        finance.addView(text("جمع کل پرداختی‌ها: "+faNumber(paid/10)+" تومان",15,light,false));
-        finance.addView(text("سهم عضویت ماهانه وصول‌شده: "+faNumber(deposits/10)+" تومان  |  "+faNumber(depositCount)+" نوبت",15,light,false));
-        finance.addView(text("اقساط تسهیلات وصول‌شده: "+faNumber(repayments/10)+" تومان  |  "+faNumber(repaymentCount)+" نوبت",15,light,false));
-        finance.addView(text("مجموع تسهیلات ثبت‌شده: "+faNumber(principal/10)+" تومان  |  "+faNumber(loanCount)+" فقره",15,light,false));
-        finance.addView(text("تعداد کل تراکنش‌های ثبت‌شده: "+faNumber(transactionCount),15,light,false));
-        finance.setOnClickListener(v->showReports());
-        LinearLayout.LayoutParams financeLp=new LinearLayout.LayoutParams(-1,-2);
-        financeLp.setMargins(0,dp(8),0,dp(10)); body.addView(finance,financeLp);
+        body.addView(text("خلاصه صندوق",20,navy,true));
+        homeMetric("مانده وجوه ثبت‌شده (دریافت منهای پرداخت)",(received-paid)/10);
+        homeMetric("مانده اندوخته اعضا",(deposits-withdrawals)/10);
+        homeMetric("جمع دریافتی‌ها",received/10);
+        homeMetric("جمع پرداختی‌ها",paid/10);
+        homeMetric("سهم عضویت وصول‌شده",deposits/10);
+        homeMetric("اقساط وصول‌شده",repayments/10);
+        homeMetric("مجموع تسهیلات ثبت‌شده",principal/10);
+        TextView counts=text("تعداد تراکنش‌ها: "+faNumber(transactionCount)+" | واریز سهم: "+faNumber(depositCount)+" | اقساط: "+faNumber(repaymentCount)+" | تسهیلات: "+faNumber(loanCount),15,ink,true);
+        body.addView(counts);
+        LinearLayout stats=new LinearLayout(this);
+        stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        body.addView(stats);
+        dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
+        dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
         body.addView(text("خدمات صندوق",20,navy,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
             "ثبت تسهیلات","فهرست تسهیلات","وام اضطراری و انتقال امتیاز","گزارش اعضا و صندوق",
@@ -415,6 +407,18 @@ public class MainActivity extends Activity {
             new String[]{"♟","＋","⇄","≡","٪","▣","⇆","▤","☁","⚙"},
             new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
                 this::showLoan,this::showLoans,this::showEmergency,this::showReports,this::showBackup,this::showSettings});
+    }
+
+    private void homeMetric(String label,long amount) {
+        LinearLayout tile=new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setBackground(panel(Color.WHITE,16));
+        tile.setPadding(dp(10),dp(6),dp(10),dp(6));
+        tile.setElevation(dp(2));
+        tile.addView(text(label,15,ink,true));
+        tile.addView(text(faNumber(amount)+" تومان",20,mid,true));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,dp(3),0,dp(6)); body.addView(tile,lp);
     }
 
     private void homeGrid(String[] labels,String[] symbols,Runnable[] actions) {
