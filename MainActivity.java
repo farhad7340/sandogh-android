@@ -116,12 +116,21 @@ public class MainActivity extends Activity {
                 if (p.length() < 4 || !p.equals(confirm.getText().toString())) { toast("رمز حداقل ۴ رقم و تکرار آن یکسان باشد."); return; }
                 savePin(p);
             } else if (!checkPin(p)) { pin.setText(""); toast("رمز نادرست است."); return; }
-            unlocked = true; showFunds();
+            unlocked = true; showDashboard();
         }));
         if (!setup && prefs.getBoolean("fingerprint", false) && android.os.Build.VERSION.SDK_INT >= 28) {
             layout.addView(button("ورود با اثر انگشت", this::fingerprintLogin));
         }
         setContentView(layout);
+        pin.requestFocus();
+        if (setup || !prefs.getBoolean("fingerprint", false) || android.os.Build.VERSION.SDK_INT < 28) {
+            pin.post(() -> {
+                if (!unlocked && pin.isAttachedToWindow()) {
+                    android.view.inputmethod.InputMethodManager ime = (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                    if (ime != null) ime.showSoftInput(pin, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                }
+            });
+        }
         if (!setup && prefs.getBoolean("fingerprint", false) && android.os.Build.VERSION.SDK_INT >= 28) fingerprintLogin();
     }
     @android.annotation.TargetApi(28)
@@ -134,7 +143,7 @@ public class MainActivity extends Activity {
             prompt.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
                 new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
                     @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
-                        unlocked = true; showFunds();
+                        unlocked = true; showDashboard();
                     }
                 });
         } catch (Exception e) { toast("اثر انگشت در دسترس نیست؛ از رمز استفاده کنید."); }
@@ -514,7 +523,9 @@ public class MainActivity extends Activity {
         TextView brandTitle=text("صندوق من",20,Color.WHITE,true);
         brandTitle.setGravity(Gravity.CENTER);
         brand.addView(brandTitle);
-        body.addView(brand,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-1,-2);
+        brandParams.setMargins(dp(22),0,dp(22),0);
+        body.addView(brand,brandParams);
         TextView date=text(todayPersian(),21,ink,true);
         date.setGravity(Gravity.CENTER);
         date.setBackground(panel(light,14));
@@ -550,10 +561,12 @@ public class MainActivity extends Activity {
         balance.setPadding(dp(4),dp(6),dp(4),dp(6));
         if(android.os.Build.VERSION.SDK_INT>=26) balance.setAutoSizeTextTypeUniformWithConfiguration(16,23,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         balance.setGravity(Gravity.CENTER); summary.addView(balance);
-        body.addView(summary);
+        LinearLayout.LayoutParams summaryParams=new LinearLayout.LayoutParams(-1,-2);
+        summaryParams.setMargins(dp(18),0,dp(18),0);
+        body.addView(summary,summaryParams);
         LinearLayout metrics=new LinearLayout(this);
         metrics.setOrientation(LinearLayout.VERTICAL);
-        metrics.setPadding(dp(4),dp(6),dp(4),dp(6));
+        metrics.setPadding(dp(16),dp(6),dp(16),dp(6));
         body.addView(metrics);
         metricPair(metrics,"کل اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
         metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"اقساط وصول‌شده",repayments/10);
@@ -595,7 +608,7 @@ public class MainActivity extends Activity {
             TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
             TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(90),1);
-            lp.setMargins(dp(2),dp(3),dp(2),dp(3)); row.addView(tile,lp);
+            lp.setMargins(dp(5),dp(3),dp(5),dp(3)); row.addView(tile,lp);
         }
     }
 
@@ -617,13 +630,15 @@ public class MainActivity extends Activity {
             if(i%3==0) {
                 row=new LinearLayout(this);
                 row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-                body.addView(row,new LinearLayout.LayoutParams(-1,-2));
+                LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);
+                rowParams.setMargins(dp(12),0,dp(12),0);
+                body.addView(row,rowParams);
             }
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(3),dp(8),dp(3),dp(8));
-            tile.setMinimumHeight(dp(104));
+            tile.setPadding(dp(2),dp(4),dp(2),dp(4));
+            tile.setMinimumHeight(dp(78));
             if(i<labels.length) {
                 tile.setBackground(gradient(0xfff0f7ff,0xffc8e5f4,18));
                 tile.setElevation(dp(3));
@@ -631,8 +646,8 @@ public class MainActivity extends Activity {
                 TextView icon=text(symbols[i],26,Color.WHITE,true);
                 icon.setGravity(Gravity.CENTER);
                 icon.setBackground(gradient(colors[i%colors.length],blend(colors[i%colors.length],navy,0.25f),15));
-                tile.addView(icon,new LinearLayout.LayoutParams(dp(46),dp(46)));
-                TextView name=text(labels[i],13,0xff142b48,true);
+                tile.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
+                TextView name=text(labels[i],12,0xff142b48,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
                 tile.addView(name);
