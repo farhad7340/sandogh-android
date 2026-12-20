@@ -30,10 +30,11 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private int navy, teal, pale, ink;
     private int accentDark, accentLight, mid, light, soft;
-    private static final String[] THEME_NAMES = {"سرمه‌ای و نارنجی", "بنفش و طلایی", "سبز تیره و سبز روشن"};
+    private static final String[] THEME_NAMES = {"سرمه‌ای و فیروزه‌ای", "بنفش و طلایی", "سبز تیره و سبز روشن"};
     private void loadTheme() {
-        navy = 0xff101f38;
-        teal = 0xff19b6b0;
+        int theme = prefs == null ? 0 : prefs.getInt("theme", 0);
+        navy = theme == 1 ? 0xff382052 : theme == 2 ? 0xff123c35 : 0xff101d35;
+        teal = theme == 1 ? 0xffc48b22 : theme == 2 ? 0xff22966c : 0xff00a8b5;
         accentDark = blend(navy, teal, 0.30f);
         mid = blend(navy, teal, 0.65f);
         accentLight = blend(navy, teal, 0.85f);
@@ -492,13 +493,13 @@ public class MainActivity extends Activity {
     private void showDashboard() {
         base("صفحه اصلی صندوق");
         body.setBackground(new DashboardWaves());
-        root.getChildAt(0).setBackground(gradient(0xff101d35,0xff24496b,0));
+        root.getChildAt(0).setBackground(gradient(navy,accentDark,0));
         body.setPadding(dp(12),dp(10),dp(12),dp(20));
         LinearLayout brand=new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(Gravity.CENTER);
         brand.setPadding(dp(12),dp(14),dp(12),dp(14));
-        brand.setBackground(gradient(0xff101d35,0xff285779,22));
+        brand.setBackground(gradient(navy,accentDark,22));
         brand.setElevation(dp(3));
         int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
         if(logoId!=0) {
@@ -553,11 +554,11 @@ public class MainActivity extends Activity {
         LinearLayout summary=new LinearLayout(this);
         summary.setOrientation(LinearLayout.VERTICAL);
         summary.setPadding(dp(10),dp(10),dp(10),dp(8));
-        summary.setBackground(gradient(0xff142b48,0xff285779,22));
+        summary.setBackground(gradient(navy,mid,22));
         summary.setElevation(dp(4));
         TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true); summaryTitle.setGravity(Gravity.CENTER); summary.addView(summaryTitle);
         TextView balance=text("مانده فعلی\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
-        balance.setBackground(gradient(0xff087f8c,0xff149eae,16));
+        balance.setBackground(gradient(blend(navy,teal,0.65f),teal,16));
         balance.setPadding(dp(4),dp(6),dp(4),dp(6));
         if(android.os.Build.VERSION.SDK_INT>=26) balance.setAutoSizeTextTypeUniformWithConfiguration(16,23,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         balance.setGravity(Gravity.CENTER); summary.addView(balance);
@@ -603,7 +604,7 @@ public class MainActivity extends Activity {
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
             tile.setPadding(dp(2),dp(3),dp(2),dp(3));
-            tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
+            tile.setBackground(gradient(Color.WHITE,light,16));
             tile.setElevation(dp(2));
             TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
             TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
@@ -640,14 +641,14 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(2),dp(4),dp(2),dp(4));
             tile.setMinimumHeight(dp(78));
             if(i<labels.length) {
-                tile.setBackground(gradient(0xfff0f7ff,0xffc8e5f4,18));
+                tile.setBackground(gradient(soft,light,18));
                 tile.setElevation(dp(3));
-                int[] colors={0xff147da5,0xff238dbe,0xff008c95,0xff3168ae,0xff237fa0,0xff4767a5};
+                int[] colors={mid,teal,accentDark,mid,teal,accentDark};
                 TextView icon=text(symbols[i],26,Color.WHITE,true);
                 icon.setGravity(Gravity.CENTER);
                 icon.setBackground(gradient(colors[i%colors.length],blend(colors[i%colors.length],navy,0.25f),15));
                 tile.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
-                TextView name=text(labels[i],12,0xff142b48,true);
+                TextView name=text(labels[i],12,navy,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
                 tile.addView(name);
@@ -712,7 +713,7 @@ public class MainActivity extends Activity {
             View b = new View(this); b.setBackground(panel(second[i],8));
             row.addView(a,new LinearLayout.LayoutParams(dp(28),dp(28)));
             row.addView(b,new LinearLayout.LayoutParams(dp(28),dp(28)));
-            TextView label=text(THEME_NAMES[i]+(prefs.getInt("theme",2)==i?" ✓":""),16,ink,true);
+            TextView label=text(THEME_NAMES[i]+(prefs.getInt("theme",0)==i?" ✓":""),16,ink,true);
             row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
             row.setOnClickListener(v->{
                 prefs.edit().putInt("theme",selected).apply();
