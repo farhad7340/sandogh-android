@@ -634,6 +634,47 @@ public class MainActivity extends Activity {
         lp.setMargins(0,dp(3),0,dp(6)); body.addView(tile,lp);
     }
 
+
+    // Purpose-drawn line icons, independent of system fonts and emoji.
+    private class DashboardIcon extends View {
+        private final int kind;
+        private final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        DashboardIcon(int kind) { super(MainActivity.this); this.kind=kind; }
+        private void line(android.graphics.Canvas c,float x,float y,float a,float b){c.drawLine(x,y,a,b,p);}
+        private void circle(android.graphics.Canvas c,float x,float y,float r){c.drawCircle(x,y,r,p);}
+        private void rect(android.graphics.Canvas c,float x,float y,float a,float b,float r){c.drawRoundRect(x,y,a,b,r,r,p);}
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            super.onDraw(c);
+            c.save(); c.scale(getWidth()/44f,getHeight()/44f);
+            p.setColor(Color.WHITE); p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(2.1f); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            switch(kind) {
+                case 0:
+                    circle(c,19,15,5); c.drawArc(9,22,29,36,180,180,false,p);
+                    c.drawArc(24,11,34,21,-80,160,false,p); c.drawArc(25,23,37,35,190,115,false,p); break;
+                case 1:
+                    circle(c,18,14,5); c.drawArc(8,21,28,36,180,180,false,p);
+                    line(c,31,20,31,32); line(c,25,26,37,26); break;
+                case 2:
+                    line(c,9,16,34,16); line(c,28,10,34,16); line(c,28,22,34,16);
+                    line(c,35,28,10,28); line(c,16,22,10,28); line(c,16,34,10,28); break;
+                case 3:
+                    rect(c,10,9,34,35,3); line(c,15,16,29,16); line(c,15,22,29,22); line(c,15,28,24,28); break;
+                case 4:
+                    rect(c,8,14,36,32,3); line(c,8,19,36,19); circle(c,16,25,3); line(c,25,25,31,25); break;
+                case 5:
+                    rect(c,10,9,34,35,3); line(c,16,16,28,16); line(c,16,22,28,22); line(c,16,28,25,28); break;
+                case 6:
+                    circle(c,22,22,9); circle(c,22,22,3);
+                    for(int j=0;j<8;j++){double a=j*Math.PI/4; line(c,22+(float)Math.cos(a)*10,22+(float)Math.sin(a)*10,22+(float)Math.cos(a)*14,22+(float)Math.sin(a)*14);} break;
+                case 7:
+                    line(c,9,34,35,34); rect(c,12,23,17,31,1); rect(c,20,16,25,31,1); rect(c,28,9,33,31,1); break;
+                default:
+                    circle(c,22,22,13); line(c,22,13,22,23); line(c,22,23,28,26); break;
+            }
+            c.restore();
+        }
+    }
     private void homeGrid(String[] labels,String[] symbols,Runnable[] actions) {
         LinearLayout row=null;
         for(int i=0;i<((labels.length+2)/3)*3;i++) {
@@ -653,10 +694,9 @@ public class MainActivity extends Activity {
                 tile.setBackground(surfaceCard(0xffefffff,0xffc7e9ef,22));
                 tile.setElevation(dp(6));
                 int[] colors={mid,teal,accentDark,mid,teal,accentDark};
-                TextView icon=text(symbols[i],26,Color.WHITE,true);
-                icon.setGravity(Gravity.CENTER);
+                View icon=new DashboardIcon(i);
                 icon.setBackground(accentPill());
-                tile.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
+                tile.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));
                 TextView name=text(labels[i],12,0xff173953,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
