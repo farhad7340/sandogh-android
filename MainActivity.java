@@ -203,13 +203,14 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(10),dp(8),dp(12),dp(8));
         header.setBackground(gradient(navy,accentDark,0));
-        TextView menu=text("☰",29,Color.WHITE,true);
+        TextView menu=text("⌂",29,Color.WHITE,true);
         menu.setGravity(Gravity.CENTER);
         header.addView(menu,new LinearLayout.LayoutParams(dp(54),dp(52)));
         TextView heading=text(title,20,Color.WHITE,true);
         heading.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         header.addView(heading,new LinearLayout.LayoutParams(0,dp(52),1));
-        menu.setOnClickListener(v->openDrawer());
+        menu.setContentDescription("صفحه اصلی");
+        menu.setOnClickListener(v->{ if(!currentPage.equals("صندوق مهر و همبستگی قشم")) showDashboard(); });
         root.addView(header);
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
