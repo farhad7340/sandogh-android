@@ -334,6 +334,8 @@ public class MainActivity extends Activity {
             }
         }
         body.addView(button("تغییر مبلغ سهم ماهانه", () -> showChangeContribution(memberId, current)));
+        body.addView(button("گزارش عضو", () -> report(memberId,false)));
+        body.addView(button("ارسال گزارش با پیامک", () -> report(memberId,true)));
         body.addView(button("بازگشت به اعضا", this::showMembers));
     }
 
@@ -378,7 +380,8 @@ public class MainActivity extends Activity {
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
-    private MemberSelection memberPicker() {
+    private MemberSelection memberPicker() { return memberPicker(false); }
+    private MemberSelection memberPicker(boolean includeInactive) {
         MemberSelection selection = new MemberSelection();
         selection.input = new AutoCompleteTextView(this);
         selection.input.setHint("نام یا کد ملی عضو را جستجو و انتخاب کنید");
@@ -387,7 +390,7 @@ public class MainActivity extends Activity {
         ArrayList<String> names = new ArrayList<>();
         try (Cursor c = db.getMembers("")) {
             while (c.moveToNext()) {
-                if (c.getInt(5) != 1) continue;
+                if (!includeInactive && c.getInt(5) != 1) continue;
                 String name = c.getString(2) + " " + c.getString(3) + " - " + c.getString(1);
                 names.add(name); selection.ids.put(name, c.getLong(0));
             }
@@ -599,7 +602,7 @@ public class MainActivity extends Activity {
     private void showReports() {
         base("گزارش صندوق");
         body.addView(text("برای گزارش کلی، عضو را انتخاب نکنید.",15,ink,false));
-        MemberSelection member=memberPicker();
+        MemberSelection member=memberPicker(true);
         body.addView(button("گزارش کلی",()->report(-1,false)));
         body.addView(button("گزارش عضو",()->{
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,false);
