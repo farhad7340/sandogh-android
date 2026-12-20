@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this, fundFile());
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
-        if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showDashboard(); }
+        if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showFunds(); }
         else if (prefs.contains("pin_hash")) lockScreen(false);
         else lockScreen(true);
     }
@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
                 if (p.length() < 4 || !p.equals(confirm.getText().toString())) { toast("رمز حداقل ۴ رقم و تکرار آن یکسان باشد."); return; }
                 savePin(p);
             } else if (!checkPin(p)) { pin.setText(""); toast("رمز نادرست است."); return; }
-            unlocked = true; showDashboard();
+            unlocked = true; showFunds();
         }));
         if (!setup && prefs.getBoolean("fingerprint", false) && android.os.Build.VERSION.SDK_INT >= 28) {
             layout.addView(button("ورود با اثر انگشت", this::fingerprintLogin));
@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
             prompt.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
                 new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
                     @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
-                        unlocked = true; showDashboard();
+                        unlocked = true; showFunds();
                     }
                 });
         } catch (Exception e) { toast("اثر انگشت در دسترس نیست؛ از رمز استفاده کنید."); }
@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if(!unlocked) { super.onBackPressed(); return; }
         switch(currentPage) {
-            case "صفحه اصلی صندوق": case "صندوق من": super.onBackPressed(); break;
+            case "صفحه اصلی صندوق": showFunds(); break; case "مدیریت صندوق‌ها": super.onBackPressed(); break; case "صندوق من": super.onBackPressed(); break;
             case "ثبت وام اضطراری": showEmergency(); break;
             case "ثبت عضو جدید": showMembers(); break;
             case "ثبت تسهیلات": showLoans(); break;
@@ -238,7 +238,20 @@ public class MainActivity extends Activity {
         files.addAll(extra);
         for(String file:files) {
             String name=reg.getString("name_"+file,"صندوق مهر و همبستگی قشم");
-            actionTile(name+(file.equals(fundFile())?" (فعال)":""),()->switchFund(file));
+            actionTile(name+(file.equals(fundFile())?" (فعال)":""),()->{ if(file.equals(fundFile())) showDashboard(); else switchFund(file); });
+            if(!file.equals(FIRST_FUND)) body.addView(button("حذف صندوق: "+name,()->{
+                new AlertDialog.Builder(this).setTitle("حذف صندوق")
+                    .setMessage("تمام اطلاعات صندوق «"+name+"» حذف می‌شود. مطمئن هستید؟")
+                    .setNegativeButton("انصراف",null).setPositiveButton("حذف",(d,w)->{
+                        if(file.equals(fundFile())) {
+                            db.close(); reg.edit().putString("active",FIRST_FUND).commit();
+                            db=new DatabaseHelper(this,FIRST_FUND);
+                        }
+                        if(!deleteDatabase(file)) { toast("حذف فایل صندوق انجام نشد"); return; }
+                        java.util.HashSet<String> remaining=new java.util.HashSet<>(reg.getStringSet("files",new java.util.HashSet<String>()));
+                        remaining.remove(file); reg.edit().putStringSet("files",remaining).remove("name_"+file).commit(); showFunds();
+                    }).show();
+            }));
         }
         body.addView(button("＋ ایجاد صندوق جدید",()->{
             EditText name=new EditText(this); name.setHint("نام صندوق جدید");
@@ -436,7 +449,7 @@ public class MainActivity extends Activity {
         dateParams.setMargins(0,dp(8),0,dp(8));
         body.addView(date,dateParams);
         long deposits=0, withdrawals=0, principal=0, received=0, paid=0;
-        long repayments=0, transactionCount=0, depositCount=0, repaymentCount=0, loanCount=0;
+        long repayments=0, settlements=0, transactionCount=0, depositCount=0, repaymentCount=0, loanCount=0;
         try(Cursor c=db.reportTransactions(-1)) {
             while(c.moveToNext()) {
                 transactionCount++;
@@ -446,6 +459,7 @@ public class MainActivity extends Activity {
                 if(incoming && "سهم عضویت ماهانه".equals(c.getString(3))) { deposits+=value; depositCount++; }
                 if(incoming && "پرداخت قسط تسهیلات".equals(c.getString(3))) { repayments+=value; repaymentCount++; }
                 if(!incoming && "عودت مانده سهام عضویت".equals(c.getString(3))) withdrawals+=value;
+                if(!incoming && "تسویه کامل حساب عضو".equals(c.getString(3))) settlements+=value;
             }
         }
         try(Cursor c=db.reportLoans(-1)) {
@@ -466,12 +480,13 @@ public class MainActivity extends Activity {
         metrics.setOrientation(LinearLayout.VERTICAL);
         metrics.setPadding(dp(4),dp(6),dp(4),dp(6));
         body.addView(metrics);
-        metricPair(metrics,"مانده اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
+        metricPair(metrics,"کل اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
         metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"اقساط وصول‌شده",repayments/10);
-        metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,"تعداد کل تسهیلات پرداختی",loanCount,true,false);
+        metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"مجموع تسهیلات پرداختی",principal/10,false,true);
+        metricPair(metrics,"مجموع پرداختی‌ها جهت تسویه اعضا",settlements/10,"اقساط وصول نشده",Math.max(0,principal-repayments)/10);
         long emergencyCount=0, emergencyTotal=0;
         try(Cursor c=db.emergencyRecords()) { while(c.moveToNext()) { emergencyCount++; emergencyTotal+=c.getLong(1); } }
-        metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,"مجموع وام‌های اضطراری پرداختی",emergencyTotal,false,true);
+        metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,"مجموع وام‌های اضطراری پرداخت شده",emergencyTotal,false,true);
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.addView(stats);
@@ -501,7 +516,7 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(8),dp(8),dp(8),dp(8));
             tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
-            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(true); ml.setEllipsize(android.text.TextUtils.TruncateAt.END); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
+            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(38)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
             TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
             lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
