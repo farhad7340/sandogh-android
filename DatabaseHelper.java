@@ -11,7 +11,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private static final int DB_VERSION = 5;
 
     public DatabaseHelper(Context context) {
-        super(context, DB_NAME, null, DB_VERSION);
+        this(context, DB_NAME);
+    }
+
+    public DatabaseHelper(Context context, String name) {
+        super(context, name, null, DB_VERSION);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
