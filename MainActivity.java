@@ -370,7 +370,7 @@ public class MainActivity extends Activity {
         addDrawerItem(items,"ثبت وام اضطراری","⇄",this::showEmergency);
         addDrawerItem(items,"ثبت تراکنش","↔",this::showTransaction);
         addDrawerItem(items,"گردش تراکنش‌ها","≡",this::showTransactions);
-        addDrawerItem(items,"گزارش اعضا و صندوق","▦",this::showReports);
+        addDrawerItem(items,"گزارش گیری","▦",this::showReports);
         addDrawerItem(items,"تنظیمات","⚙",this::showSettings);
         menuScroll.addView(items);
         drawer.addView(menuScroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -554,11 +554,11 @@ public class MainActivity extends Activity {
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.addView(stats);
-        dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
-        dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
+        dashboardStat(stats,"اعضای فعال",faDigits(db.getMemberCount()),this::showMembers);
+        dashboardStat(stats,"تسهیلات فعال",faDigits(db.getActiveLoanCount()),this::showLoans);
         body.addView(text("خدمات صندوق",20,Color.WHITE,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
-            "ثبت تسهیلات","فهرست تسهیلات","تنظیمات","گزارش اعضا و صندوق",
+            "ثبت تسهیلات","فهرست تسهیلات","تنظیمات","گزارش گیری",
             "ثبت وام اضطراری"},
             new String[]{"♟","＋","⇄","≡","٪","▣","⚙","▤","⇆"},
             new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
@@ -582,7 +582,7 @@ public class MainActivity extends Activity {
             tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
             TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
-            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(38)));
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(90),1);
             lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
         }
@@ -655,7 +655,7 @@ public class MainActivity extends Activity {
         tile.setPadding(dp(12),dp(12),dp(12),dp(12));
         tile.setElevation(dp(2));
         TextView sl=text(label,14,ink,false); sl.setGravity(Gravity.CENTER); tile.addView(sl);
-        TextView sv=text(value,26,mid,true); sv.setGravity(Gravity.CENTER); tile.addView(sv);
+        TextView sv=text(value,30,mid,true); sv.setGravity(Gravity.CENTER); tile.addView(sv);
         tile.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
         lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
