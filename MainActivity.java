@@ -30,11 +30,11 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private int navy, teal, pale, ink;
     private int accentDark, accentLight, mid, light, soft;
-    private static final String[] THEME_NAMES = {"سرمه‌ای و فیروزه‌ای", "بنفش و طلایی", "سبز تیره و سبز روشن"};
+    private static final String[] THEME_NAMES = {"سرمه‌ای و نارنجی", "بنفش و طلایی", "سبز تیره و سبز روشن"};
     private void loadTheme() {
         int theme = prefs.getInt("theme", 0);
         int[] primary = {0xff101d35, 0xff382052, 0xff123c35};
-        int[] secondary = {0xff009db5, 0xffc48b22, 0xff22966c};
+        int[] secondary = {0xfff28a20, 0xffc48b22, 0xff22966c};
         navy = primary[theme >= 0 && theme < 3 ? theme : 0];
         teal = secondary[theme >= 0 && theme < 3 ? theme : 0];
         accentDark = blend(navy, teal, 0.30f);
@@ -349,26 +349,12 @@ public class MainActivity extends Activity {
     }
     private void showDashboard() {
         base("صندوق مهر و همبستگی قشم");
-        LinearLayout hero=new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.CENTER);
-        hero.setBackground(gradient(navy,accentDark,24));
-        hero.setElevation(dp(3));
-        hero.setPadding(dp(14),dp(10),dp(14),dp(10));
-        int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
-        if(logoId!=0){
-            android.widget.ImageView logo=new android.widget.ImageView(this);
-            logo.setImageResource(logoId);
-            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-            logo.setContentDescription("نشان صندوق");
-            hero.addView(logo,new LinearLayout.LayoutParams(dp(72),dp(72)));
-        }
-        TextView heading=text("سامانه مدیریت صندوق",22,Color.WHITE,true);
-        heading.setGravity(Gravity.CENTER); hero.addView(heading);
-        body.addView(hero);
-        TextView date=text(todayPersian(),16,mid,true);
-        date.setGravity(Gravity.CENTER); date.setBackground(panel(light,14));
-        LinearLayout.LayoutParams dateLp=new LinearLayout.LayoutParams(-1,-2); dateLp.setMargins(0,dp(12),0,dp(4)); body.addView(date,dateLp);
+        body.setBackgroundColor(navy);
+        body.setPadding(dp(10),dp(8),dp(10),dp(20));
+        TextView date=text("امروز، "+todayPersian(),15,Color.WHITE,true);
+        date.setGravity(Gravity.CENTER);
+        date.setBackground(panel(accentDark,14));
+        body.addView(date,new LinearLayout.LayoutParams(-1,-2));
         long deposits=0, withdrawals=0, principal=0, received=0, paid=0;
         long repayments=0, transactionCount=0, depositCount=0, repaymentCount=0, loanCount=0;
         try(Cursor c=db.reportTransactions(-1)) {
@@ -390,8 +376,8 @@ public class MainActivity extends Activity {
         summary.setPadding(dp(10),dp(10),dp(10),dp(8));
         summary.setBackground(gradient(navy,accentDark,22));
         summary.setElevation(dp(4));
-        summary.addView(text("خلاصه صندوق",21,Color.WHITE,true));
-        TextView balance=text("مانده وجوه صندوق\\n"+faNumber((received-paid)/10)+" تومان",23,Color.WHITE,true);
+        summary.addView(text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true));
+        TextView balance=text("مانده وجوه صندوق\n"+faNumber((received-paid)/10)+" تومان",23,Color.WHITE,true);
         balance.setBackground(panel(teal,16));
         balance.setPadding(dp(14),dp(12),dp(14),dp(12));
         summary.addView(balance);
@@ -411,7 +397,7 @@ public class MainActivity extends Activity {
         body.addView(stats);
         dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
         dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
-        body.addView(text("خدمات صندوق",20,navy,true));
+        body.addView(text("خدمات صندوق",20,Color.WHITE,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
             "ثبت تسهیلات","فهرست تسهیلات","وام اضطراری و انتقال امتیاز","گزارش اعضا و صندوق",
             "پشتیبان‌گیری و بازیابی","تنظیمات کارمزد و رمز"},
@@ -452,8 +438,8 @@ public class MainActivity extends Activity {
 
     private void homeGrid(String[] labels,String[] symbols,Runnable[] actions) {
         LinearLayout row=null;
-        for(int i=0;i<labels.length;i++) {
-            if(i%2==0) {
+        for(int i=0;i<((labels.length+2)/3)*3;i++) {
+            if(i%3==0) {
                 row=new LinearLayout(this);
                 row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
                 body.addView(row,new LinearLayout.LayoutParams(-1,-2));
@@ -461,22 +447,24 @@ public class MainActivity extends Activity {
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(6),dp(10),dp(6),dp(10));
-            tile.setMinimumHeight(dp(112));
-            tile.setBackground(gradient(light,blend(teal,Color.WHITE,0.72f),18));
-            tile.setElevation(dp(2));
-            TextView icon=text(symbols[i],26,Color.WHITE,true);
-            icon.setGravity(Gravity.CENTER);
-            icon.setBackground(panel(i%2==0?mid:accentDark,16));
-            tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
-            TextView name=text(labels[i],15,navy,true);
-            name.setGravity(Gravity.CENTER);
-            name.setPadding(0,dp(6),0,0);
-            tile.addView(name);
-            Runnable action=actions[i];
-            tile.setOnClickListener(v->action.run());
+            tile.setPadding(dp(3),dp(8),dp(3),dp(8));
+            tile.setMinimumHeight(dp(104));
+            if(i<labels.length) {
+                tile.setBackground(gradient(blend(navy,Color.WHITE,0.12f),blend(navy,Color.WHITE,0.20f),18));
+                int[] colors={0xfff28a20,0xffe6a02d,0xff2586c7,0xffd84d76,0xffe87929,0xff378eae};
+                TextView icon=text(symbols[i],26,Color.WHITE,true);
+                icon.setGravity(Gravity.CENTER);
+                icon.setBackground(gradient(colors[i%colors.length],blend(colors[i%colors.length],navy,0.25f),15));
+                tile.addView(icon,new LinearLayout.LayoutParams(dp(46),dp(46)));
+                TextView name=text(labels[i],13,Color.WHITE,true);
+                name.setGravity(Gravity.CENTER);
+                name.setPadding(0,dp(5),0,0);
+                tile.addView(name);
+                Runnable action=actions[i];
+                tile.setOnClickListener(v->action.run());
+            } else { tile.setVisibility(View.INVISIBLE); }
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
-            lp.setMargins(dp(4),dp(4),dp(4),dp(8)); row.addView(tile,lp);
+            lp.setMargins(dp(3),dp(4),dp(3),dp(4)); row.addView(tile,lp);
         }
     }
 
