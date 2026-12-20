@@ -1067,7 +1067,7 @@ public class MainActivity extends Activity {
         for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
         return b.toString();
     }
-    private void smsFundSummary() {
+    private String fundSummary() {
         long members=0, active=0, loans=0, open=0, principal=0, deposits=0, withdrawals=0, received=0, paid=0;
         try(Cursor c=db.getMembers("")) {
             while(c.moveToNext()) { members++; if(c.getInt(5)==1) active++; }
@@ -1091,7 +1091,7 @@ public class MainActivity extends Activity {
           +"سپرده‌ها: "+faNumber((deposits-withdrawals)/10)+t+"\n"+line
           +"واریزها: "+faNumber(received/10)+t+"\nبرداشت‌ها: "+faNumber(paid/10)+t+"\n\n"
           +"وام‌ها: "+faNumber(principal/10)+t+"\n"+line
-          +"وام‌های اقساطی: "+unknown+"\nوام‌های اضطراری: "+unknown+"\n\n"
+          +"وام‌های اقساطی: "+faNumber(loans)+" مورد\nوام‌های اضطراری: "+unknown+"\n\n"
           +"مانده وام‌ها: "+unknown+"\n"+line
           +"مانده وام‌های اقساطی: "+unknown+"\nمانده وام‌های اضطراری: "+unknown+"\n\n"
           +"معوقه وام‌ها: "+unknown+"\n"+line
@@ -1103,7 +1103,11 @@ public class MainActivity extends Activity {
           +"تعداد کل وام‌ها: "+faNumber(loans)+"\n"+line
           +"وام‌های اقساطی: "+unknown+"\nوام‌های اضطراری: "+unknown+"\n\n"
           +"تعداد کل وام‌های تسویه‌نشده: "+faNumber(open)+"\n"+line
-          +"وام‌های تسویه‌نشده اقساطی: "+unknown+"\nوام‌های تسویه‌نشده اضطراری: "+unknown;
+          +"وام‌های تسویه‌نشده اقساطی: "+faNumber(open)+"\nوام‌های تسویه‌نشده اضطراری: "+unknown;
+        return out;
+    }
+    private void smsFundSummary() {
+        String out=fundSummary();
         new AlertDialog.Builder(this).setTitle("پیش‌نمایش گزارش پیامکی").setMessage(out)
           .setNegativeButton("انصراف",null).setPositiveButton("ارسال پیامک",(d,w)->{
             android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,android.net.Uri.parse("smsto:"));
@@ -1112,7 +1116,7 @@ public class MainActivity extends Activity {
           }).show();
     }
     private void printSummary() {
-        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\nگزارش آماری صندوق\n");
+        StringBuilder out=new StringBuilder(fundSummary()).append("\n\nجزئیات اعضا و تسهیلات\n");
         long total=0, active=0, deposits=0, loans=0, principal=0;
         try(Cursor c=db.getMembers("")) { while(c.moveToNext()) { total++; if(c.getInt(5)==1) active++; } }
         try(Cursor c=db.reportTransactions(-1)) {
