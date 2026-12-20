@@ -1176,22 +1176,33 @@ public class MainActivity extends Activity {
                         } else withdrawals+=c.getLong(4)/10;
                     }
                 }
-                out=new StringBuilder("صندوق مهر و همبستگی قشم\n")
-                    .append("گزارش عضو: ").append(name).append("\n")
-                    .append("واریز سهم: ").append(faNumber(depositCount)).append(" مرحله\n")
-                    .append("جمع دریافت: ").append(money(deposits)).append(" تومان\n")
-                    .append("جمع پرداخت: ").append(money(withdrawals)).append(" تومان\n")
-                    .append("مانده: ").append(money(deposits-withdrawals)).append(" تومان");
+                String loanLine="";
                 try(Cursor c=db.reportLoans(id)) {
                     while(c.moveToNext()) {
                         loanCount++;
-                        out.append("\nتسهیلات: ").append(money(c.getLong(2)/10))
-                           .append(" تومان | ").append(c.getInt(3)).append(" قسط")
-                           .append(" | ").append(c.getString(4)).append(" | ")
-                           .append("ACTIVE".equals(c.getString(5))?"فعال":c.getString(5));
+                        if(loanCount==1) loanLine="\nوام: "+money(c.getLong(2)/10)+" | "+c.getInt(3)+" قسط";
                     }
                 }
-                if(loanCount==0) out.append("\nتسهیلات: ندارد");
+                out=new StringBuilder("صندوق مهر قشم\n")
+                    .append(name).append("\n")
+                    .append("واریز سهم: ").append(depositCount).append(" نوبت\n")
+                    .append("دریافت: ").append(money(deposits)).append("\n")
+                    .append("پرداخت: ").append(money(withdrawals)).append("\n")
+                    .append("مانده: ").append(money(deposits-withdrawals)).append(" تومان");
+                if(loanCount>0) out.append(loanLine);
+                if(loanCount>1) out.append("\nتعداد وام: ").append(loanCount);
+                // Persian concatenated SMS: at most 3 segments (67 UTF-16 units each).
+                // Shorten the name first; never silently truncate financial totals.
+                if(out.length()>201) {
+                    int excess=out.length()-201;
+                    int keep=Math.max(0,name.length()-excess-1);
+                    String shortName=name.substring(0,keep);
+                    if(keep>0 && Character.isHighSurrogate(shortName.charAt(keep-1))) shortName=shortName.substring(0,keep-1);
+                    int start=out.indexOf("\n")+1;
+                    out.replace(start,start+name.length(),shortName);
+                }
+                if(out.length()>201) { toast("گزارش برای سه پیامک طولانی است؛ بازه گزارش را محدود کنید."); return; }
+
             }
             if(phone==null || phone.trim().isEmpty()){toast("شماره موبایل ثبت نشده است.");return;}
             android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,
