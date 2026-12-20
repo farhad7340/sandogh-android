@@ -67,6 +67,15 @@ jobs:
           mkdir -p "$PROJECT_DIR/app/src/main/res/drawable-nodpi"
           cp logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/fund_logo.jpg"
           cp logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/ic_launcher.jpg"
+          python3 - "$PROJECT_DIR/app/src/main/AndroidManifest.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          p=sys.argv[1]
+          ET.register_namespace("android","http://schemas.android.com/apk/res/android")
+          tree=ET.parse(p)
+          app=tree.getroot().find("application")
+          app.set("{http://schemas.android.com/apk/res/android}icon","@drawable/ic_launcher")
+          tree.write(p,encoding="utf-8",xml_declaration=True)
+          PY
 
       - name: Verify Java files
         run: |
