@@ -498,6 +498,34 @@ public class MainActivity extends Activity {
                         +"\nتعداد اقساط: "+c.getInt(3)+" | کارمزد: "+c.getDouble(6)+"٪\nوضعیت: "+c.getString(5),15,ink,true));
                 }
             }
+        } else if(type==3) {
+            // Show scheduled installments even before any repayment is recorded.
+            try(Cursor loans=db.reportLoans(id)) {
+                while(loans.moveToNext()) {
+                    long principal=loans.getLong(2);
+                    int n=loans.getInt(3);
+                    if(n<=0) continue;
+                    count++;
+                    body.addView(text("تسهیلات: "+money(principal/10)+" تومان"
+                        +"\nتاریخ پرداخت: "+loans.getString(4)
+                        +"\nتعداد اقساط: "+faNumber(n)
+                        +" | وضعیت: "+loans.getString(5),16,navy,true));
+                    long base=principal/n, remainder=principal%n;
+                    for(int i=0;i<n;i++) {
+                        long installment=base+(i<remainder?1:0);
+                        body.addView(text("قسط "+faNumber(i+1)+" از "+faNumber(n)
+                            +" : "+money(installment/10)+" تومان",14,ink,false));
+                    }
+                }
+            }
+            body.addView(text("پرداخت‌های ثبت‌شده اقساط",16,navy,true));
+            try(Cursor c=db.reportTransactions(id)) {
+                while(c.moveToNext()) {
+                    if(!"دریافت".equals(c.getString(2)) || !"پرداخت قسط تسهیلات".equals(c.getString(3))) continue;
+                    total+=c.getLong(4);
+                    body.addView(text("پرداخت: "+money(c.getLong(4)/10)+" تومان\nتاریخ: "+c.getString(5),15,ink,false));
+                }
+            }
         } else {
             try(Cursor c=db.reportTransactions(id)) {
                 while(c.moveToNext()) {
@@ -518,7 +546,7 @@ public class MainActivity extends Activity {
             }
         }
         if(count==0) body.addView(text("سابقه‌ای ثبت نشده است.",15,ink,false));
-        body.addView(text("تعداد: "+faNumber(count)+" | جمع: "+money(total/10)+" تومان",17,navy,true));
+        body.addView(text(type==3?"تعداد تسهیلات: "+faNumber(count)+" | جمع اقساط پرداخت‌شده: "+money(total/10)+" تومان":"تعداد: "+faNumber(count)+" | جمع: "+money(total/10)+" تومان",17,navy,true));
         body.addView(button("بازگشت به اعضا",this::showMembers));
     }
 
