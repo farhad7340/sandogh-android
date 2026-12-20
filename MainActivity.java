@@ -51,9 +51,83 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this);
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
-        showDashboard();
+        if (prefs.contains("pin_hash")) lockScreen(false);
+        else lockScreen(true);
     }
 
+    private boolean unlocked = false;
+    private String pinHash(String pin, String salt) {
+        try {
+            javax.crypto.spec.PBEKeySpec spec = new javax.crypto.spec.PBEKeySpec(pin.toCharArray(), android.util.Base64.decode(salt, android.util.Base64.NO_WRAP), 120000, 256);
+            byte[] hash = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+            spec.clearPassword();
+            return android.util.Base64.encodeToString(hash, android.util.Base64.NO_WRAP);
+        } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+    private void savePin(String pin) {
+        byte[] salt = new byte[16]; new java.security.SecureRandom().nextBytes(salt);
+        String encoded = android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP);
+        prefs.edit().putString("pin_salt", encoded).putString("pin_hash", pinHash(pin, encoded)).apply();
+    }
+    private boolean checkPin(String pin) {
+        String salt = prefs.getString("pin_salt", "");
+        return !salt.isEmpty() && java.security.MessageDigest.isEqual(
+            pinHash(pin, salt).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            prefs.getString("pin_hash", "").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    private EditText pinField(String hint) {
+        EditText e = new EditText(this);
+        e.setHint(hint); e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        return e;
+    }
+    private void lockScreen(boolean setup) {
+        unlocked = false;
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL); layout.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        layout.setGravity(Gravity.CENTER); layout.setPadding(dp(24),dp(24),dp(24),dp(24));
+        layout.setBackgroundColor(pale);
+        layout.addView(text(setup ? "تعیین رمز ورود" : "ورود به صندوق", 24, navy, true));
+        EditText pin = pinField("رمز حداقل ۴ رقمی"); layout.addView(pin);
+        EditText confirm = pinField("تکرار رمز");
+        if (setup) layout.addView(confirm);
+        layout.addView(button(setup ? "ثبت رمز و ورود" : "ورود با رمز", () -> {
+            String p = pin.getText().toString();
+            if (setup) {
+                if (p.length() < 4 || !p.equals(confirm.getText().toString())) { toast("رمز حداقل ۴ رقم و تکرار آن یکسان باشد."); return; }
+                savePin(p);
+            } else if (!checkPin(p)) { pin.setText(""); toast("رمز نادرست است."); return; }
+            unlocked = true; showDashboard();
+        }));
+        if (!setup && prefs.getBoolean("fingerprint", false) && android.os.Build.VERSION.SDK_INT >= 28) {
+            layout.addView(button("ورود با اثر انگشت", this::fingerprintLogin));
+        }
+        setContentView(layout);
+        if (!setup && prefs.getBoolean("fingerprint", false) && android.os.Build.VERSION.SDK_INT >= 28) fingerprintLogin();
+    }
+    @android.annotation.TargetApi(28)
+    private void fingerprintLogin() {
+        if (android.os.Build.VERSION.SDK_INT < 28) return;
+        try {
+            android.hardware.biometrics.BiometricPrompt prompt = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("ورود به صندوق").setSubtitle("اثر انگشت خود را تأیید کنید")
+                .setNegativeButton("ورود با رمز", getMainExecutor(), (d,w) -> {}).build();
+            prompt.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
+                        unlocked = true; showDashboard();
+                    }
+                });
+        } catch (Exception e) { toast("اثر انگشت در دسترس نیست؛ از رمز استفاده کنید."); }
+    }
+    @Override protected void onStop() {
+        super.onStop();
+        if (unlocked && !isChangingConfigurations()) unlocked = false;
+    }
+    @Override protected void onRestart() {
+        super.onRestart();
+        if (!unlocked) lockScreen(!prefs.contains("pin_hash"));
+    }
     private int getFee() { return prefs.getInt("loan_fee", 3); }
 
     private TextView text(String s, int size, int color, boolean bold) {
@@ -166,8 +240,28 @@ public class MainActivity extends Activity {
         lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
     }
 
+    private void changePin() {
+        LinearLayout fields = new LinearLayout(this); fields.setOrientation(LinearLayout.VERTICAL);
+        EditText old = pinField("رمز فعلی"), next = pinField("رمز جدید"), again = pinField("تکرار رمز جدید");
+        fields.addView(old); fields.addView(next); fields.addView(again);
+        new AlertDialog.Builder(this).setTitle("تغییر رمز").setView(fields)
+            .setNegativeButton("انصراف", null).setPositiveButton("ذخیره", (d,w) -> {
+                String p = next.getText().toString();
+                if (!checkPin(old.getText().toString()) || p.length()<4 || !p.equals(again.getText().toString())) { toast("رمزها را بررسی کنید."); return; }
+                savePin(p); toast("رمز تغییر کرد.");
+            }).show();
+    }
     private void showSettings() {
         base("تنظیمات صندوق");
+        body.addView(button("تغییر رمز ورود", this::changePin));
+        body.addView(button(prefs.getBoolean("fingerprint", false) ? "غیرفعال کردن اثر انگشت" : "فعال کردن اثر انگشت", () -> {
+            if (prefs.getBoolean("fingerprint", false)) prefs.edit().putBoolean("fingerprint", false).apply();
+            else {
+                if (android.os.Build.VERSION.SDK_INT < 28) { toast("نیازمند اندروید ۹ یا بالاتر"); return; }
+                prefs.edit().putBoolean("fingerprint", true).apply();
+            }
+            showSettings();
+        }));
         body.addView(text("تنظیم کارمزد تسهیلات", 19, navy, true));
         body.addView(text("این تغییر فقط روی تسهیلاتی اثر می‌گذارد که از این پس ثبت می‌شوند.", 14, ink, false));
         Spinner sp = new Spinner(this);
