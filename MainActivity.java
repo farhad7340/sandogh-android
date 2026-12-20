@@ -469,12 +469,9 @@ public class MainActivity extends Activity {
         metricPair(metrics,"مانده اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
         metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"اقساط وصول‌شده",repayments/10);
         metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,"تعداد کل تسهیلات پرداختی",loanCount,true,false);
-        long emergencyCount=0;
-        try(Cursor c=db.emergencyRecords()) { emergencyCount=c.getCount(); }
-        metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,"مجموع وام‌های اضطراری پرداختی",0,false,true);
-        // Emergency records currently store points only, not cash amounts.
-        TextView emergencyNotice=text("مبلغ وام اضطراری ثبت نشده؛ سوابق فعلی فقط امتیاز را ثبت می‌کنند.",12,ink,false);
-        emergencyNotice.setGravity(Gravity.CENTER); metrics.addView(emergencyNotice);
+        long emergencyCount=0, emergencyTotal=0;
+        try(Cursor c=db.emergencyRecords()) { while(c.moveToNext()) { emergencyCount++; emergencyTotal+=c.getLong(1); } }
+        metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,"مجموع وام‌های اضطراری پرداختی",emergencyTotal,false,true);
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.addView(stats);
@@ -505,7 +502,7 @@ public class MainActivity extends Activity {
             tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
             TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(true); ml.setEllipsize(android.text.TextUtils.TruncateAt.END); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
-            TextView mv=text(labels[i].equals("مجموع وام‌های اضطراری پرداختی")?"ثبت نشده":faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv);
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),18,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
             lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
         }
@@ -1657,20 +1654,20 @@ public class MainActivity extends Activity {
         try(Cursor c=db.emergencyRecords()) {
             while(c.moveToNext()) {
                 count++; total+=c.getLong(1);
-                TextView t=text(c.getString(0)+"\nمبلغ امتیاز منتقل‌شده: "+faNumber(c.getLong(1))+
+                TextView t=text(c.getString(0)+"\nمبلغ وام اضطراری (تومان): "+faNumber(c.getLong(1))+
                     "\nتاریخ: "+c.getString(2)+"\nیادداشت: "+c.getString(3),16,ink,false);
                 t.setBackground(panel(Color.WHITE,12)); body.addView(t);
             }
         }
         if(count==0) body.addView(text("هنوز انتقال امتیازی ثبت نشده است.",15,ink,false));
-        body.addView(text("تعداد انتقال: "+faNumber(count)+" | جمع امتیاز: "+faNumber(total),17,navy,true));
+        body.addView(text("تعداد انتقال: "+faNumber(count)+" | جمع مبلغ (تومان): "+faNumber(total),17,navy,true));
     }
     private void addEmergency() {
         base("ثبت وام اضطراری / انتقال امتیاز");
         pendingDocument=null; pendingDocumentName=null;
         body.addView(text("عضو دریافت‌کننده را از فهرست اعضای ثبت‌شده جستجو و انتخاب کنید. این بخش انتقال امتیاز را ثبت می‌کند و به‌تنهایی تراکنش نقدی یا وام اقساطی ایجاد نمی‌کند.",15,ink,false));
         MemberSelection recipient=memberPicker();
-        EditText points=field("مبلغ امتیاز منتقل‌شده",InputType.TYPE_CLASS_NUMBER);
+        EditText points=field("مبلغ وام اضطراری (تومان)",InputType.TYPE_CLASS_NUMBER);
         EditText date=field("تاریخ انتقال",InputType.TYPE_CLASS_TEXT);
         EditText note=field("یادداشت و توضیحات (اختیاری)",InputType.TYPE_CLASS_TEXT);
         documentLabel=text("درخواست وام اضطراری: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
@@ -1695,11 +1692,11 @@ public class MainActivity extends Activity {
             while(c.moveToNext()) {
                 count++; total+=c.getLong(1);
                 out.append(c.getString(0)).append(" | ").append(c.getString(2))
-                  .append(" | امتیاز: ").append(faNumber(c.getLong(1))).append(" | ")
+                  .append(" | مبلغ (تومان): ").append(faNumber(c.getLong(1))).append(" | ")
                   .append(c.getString(3)).append("\n");
             }
         }
-        out.append("\nتعداد انتقال: ").append(faNumber(count)).append(" | جمع امتیاز: ").append(faNumber(total));
+        out.append("\nتعداد انتقال: ").append(faNumber(count)).append(" | جمع مبلغ (تومان): ").append(faNumber(total));
         android.print.PrintManager pm=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
         android.webkit.WebView web=new android.webkit.WebView(this);
         web.setWebViewClient(new android.webkit.WebViewClient(){
