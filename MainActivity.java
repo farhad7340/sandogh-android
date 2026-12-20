@@ -604,10 +604,10 @@ public class MainActivity extends Activity {
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
             tile.setPadding(dp(2),dp(3),dp(2),dp(3));
-            tile.setBackground(gradient(Color.WHITE,light,16));
+            tile.setBackground(gradient(navy,accentDark,16));
             tile.setElevation(dp(2));
-            TextView ml=text(labels[i],14,ink,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
-            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,navy,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
+            TextView ml=text(labels[i],14,Color.WHITE,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,0xff69e5e3,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(90),1);
             lp.setMargins(dp(5),dp(3),dp(5),dp(3)); row.addView(tile,lp);
         }
@@ -641,14 +641,14 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(2),dp(4),dp(2),dp(4));
             tile.setMinimumHeight(dp(78));
             if(i<labels.length) {
-                tile.setBackground(gradient(soft,light,18));
+                tile.setBackground(gradient(accentDark,navy,18));
                 tile.setElevation(dp(3));
                 int[] colors={mid,teal,accentDark,mid,teal,accentDark};
                 TextView icon=text(symbols[i],26,Color.WHITE,true);
                 icon.setGravity(Gravity.CENTER);
                 icon.setBackground(gradient(colors[i%colors.length],blend(colors[i%colors.length],navy,0.25f),15));
                 tile.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
-                TextView name=text(labels[i],12,navy,true);
+                TextView name=text(labels[i],12,Color.WHITE,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
                 tile.addView(name);
@@ -678,11 +678,11 @@ public class MainActivity extends Activity {
     private void dashboardStat(LinearLayout parent,String label,String value,Runnable action) {
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(gradient(Color.WHITE,light,18));
+        tile.setBackground(gradient(accentDark,navy,18));
         tile.setPadding(dp(12),dp(12),dp(12),dp(12));
         tile.setElevation(dp(2));
-        TextView sl=text(label,14,ink,false); sl.setGravity(Gravity.CENTER); tile.addView(sl);
-        TextView sv=text(value,30,mid,true); sv.setGravity(Gravity.CENTER); tile.addView(sv);
+        TextView sl=text(label,14,Color.WHITE,false); sl.setGravity(Gravity.CENTER); tile.addView(sl);
+        TextView sv=text(value,30,0xff69e5e3,true); sv.setGravity(Gravity.CENTER); tile.addView(sv);
         tile.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
         lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
