@@ -201,6 +201,32 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
         lp.setMargins(0,0,0,dp(10)); body.addView(t,lp);
     }
+    private java.util.Calendar persianYearStart(int jy) {
+        int[] breaks={-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178};
+        int gy=jy+621, jp=breaks[0], leapJ=-14, jump=0;
+        for(int i=1;i<breaks.length;i++) {
+            int jm=breaks[i]; jump=jm-jp;
+            if(jy<jm) break;
+            leapJ+=(jump/33)*8+(jump%33)/4; jp=jm;
+        }
+        int n=jy-jp;
+        leapJ+=(n/33)*8+((n%33)+3)/4;
+        if(jump%33==4 && jump-n==4) leapJ++;
+        int leapG=gy/4-((gy/100+1)*3)/4-150;
+        return new java.util.GregorianCalendar(gy,java.util.Calendar.MARCH,20+leapJ-leapG);
+    }
+    private String todayPersian() {
+        java.util.Calendar now=java.util.Calendar.getInstance();
+        String[] days={"یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"};
+        int jy=now.get(java.util.Calendar.YEAR)-621;
+        java.util.Calendar start=persianYearStart(jy);
+        java.util.Calendar today=new java.util.GregorianCalendar(now.get(java.util.Calendar.YEAR),now.get(java.util.Calendar.MONTH),now.get(java.util.Calendar.DAY_OF_MONTH));
+        if(today.before(start)) { jy--; start=persianYearStart(jy); }
+        int diff=(int)java.util.concurrent.TimeUnit.MILLISECONDS.toDays(today.getTimeInMillis()-start.getTimeInMillis()+3600000L);
+        int m=diff<186?diff/31+1:(diff-186)/30+7;
+        int d=diff<186?diff%31+1:(diff-186)%30+1;
+        return days[now.get(java.util.Calendar.DAY_OF_WEEK)-1]+"  |  "+faNumber(jy)+"/"+faNumber(m)+"/"+faNumber(d);
+    }
     private void showDashboard() {
         base("صندوق مهر و همبستگی قشم");
         LinearLayout hero=new LinearLayout(this);
@@ -222,6 +248,9 @@ public class MainActivity extends Activity {
         TextView sub=text("اعضا، تسهیلات و گردش مالی",14,Color.rgb(195,218,230),false);
         sub.setGravity(Gravity.CENTER); hero.addView(sub);
         body.addView(hero);
+        TextView date=text(todayPersian(),16,Color.rgb(0,105,112),true);
+        date.setGravity(Gravity.CENTER); date.setBackground(panel(Color.rgb(220,244,242),14));
+        LinearLayout.LayoutParams dateLp=new LinearLayout.LayoutParams(-1,-2); dateLp.setMargins(0,dp(12),0,dp(4)); body.addView(date,dateLp);
         body.addView(text("نمای کلی",19,navy,true));
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
