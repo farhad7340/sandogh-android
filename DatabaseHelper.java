@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "sandogh_local.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -20,16 +20,35 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE loans (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, principal_rial INTEGER NOT NULL, fee_percent REAL NOT NULL DEFAULT 3, paid_at TEXT NOT NULL, installment_count INTEGER NOT NULL, interval_months INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'ACTIVE', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
         db.execSQL("CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, record_id INTEGER NOT NULL, action TEXT NOT NULL, before_json TEXT, after_json TEXT, reason TEXT, changed_at TEXT NOT NULL)");
         db.execSQL("CREATE TABLE contribution_rates (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, amount_toman INTEGER NOT NULL, effective_from TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
+        createReceipts(db);
         db.execSQL("CREATE INDEX idx_members_name ON members(last_name, first_name)");
         db.execSQL("CREATE INDEX idx_transactions_member_date ON transactions(member_id, happened_at)");
         db.execSQL("CREATE INDEX idx_contribution_member_date ON contribution_rates(member_id, effective_from)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 3) createReceipts(db);
         if (oldVersion < 2) {
             db.execSQL("CREATE TABLE IF NOT EXISTS contribution_rates (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, amount_toman INTEGER NOT NULL, effective_from TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_contribution_member_date ON contribution_rates(member_id, effective_from)");
         }
+    }
+
+    private void createReceipts(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS receipts (transaction_id INTEGER PRIMARY KEY, filename TEXT NOT NULL, data BLOB NOT NULL)");
+    }
+    public void saveReceipt(long id, String filename, byte[] data) {
+        ContentValues v=new ContentValues(); v.put("transaction_id",id); v.put("filename",filename); v.put("data",data);
+        getWritableDatabase().insertOrThrow("receipts",null,v);
+    }
+    public Cursor receipt(long id) {
+        return getReadableDatabase().rawQuery("SELECT filename,data FROM receipts WHERE transaction_id=?",new String[]{String.valueOf(id)});
+    }
+    public Cursor reportTransactions(long member) {
+        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,t.kind,t.category,t.amount_rial,t.happened_at,t.note,t.id FROM transactions t JOIN members m ON m.id=t.member_id WHERE (?=-1 OR t.member_id=?) ORDER BY t.happened_at,t.id",new String[]{String.valueOf(member),String.valueOf(member)});
+    }
+    public Cursor reportLoans(long member) {
+        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,l.principal_rial,l.installment_count,l.paid_at,l.status,l.fee_percent FROM loans l JOIN members m ON m.id=l.member_id WHERE (?=-1 OR l.member_id=?) ORDER BY l.paid_at",new String[]{String.valueOf(member),String.valueOf(member)});
     }
 
     private String now() { return java.time.Instant.now().toString(); }
