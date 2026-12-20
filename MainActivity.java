@@ -115,29 +115,53 @@ public class MainActivity extends Activity {
         lp.setMargins(0,0,0,dp(10)); body.addView(t,lp);
     }
     private void showDashboard() {
-        base("داشبورد صندوق");
-        TextView hero=text("صندوق مهر و همبستگی قشم\nمدیریت مالی و اعضا",21,Color.WHITE,true);
-        hero.setBackground(panel(navy,22)); hero.setPadding(dp(20),dp(24),dp(20),dp(24));
-        body.addView(hero);
+        base("صندوق مهر و همبستگی قشم");
+        LinearLayout hero=new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER);
+        hero.setBackground(panel(navy,24));
+        hero.setPadding(dp(18),dp(20),dp(18),dp(20));
         int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
         if(logoId!=0){
             android.widget.ImageView logo=new android.widget.ImageView(this);
-            logo.setImageResource(logoId); logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-            logo.setContentDescription("نشان صندوق مهر و همبستگی قشم");
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(112),dp(112));
-            lp.gravity=Gravity.CENTER_HORIZONTAL; lp.setMargins(0,dp(12),0,dp(8)); body.addView(logo,lp);
+            logo.setImageResource(logoId);
+            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            logo.setContentDescription("نشان صندوق");
+            hero.addView(logo,new LinearLayout.LayoutParams(dp(120),dp(120)));
         }
-        body.addView(text("نمای کلی صندوق",18,navy,true));
-        card("اعضای فعال",String.valueOf(db.getMemberCount()));
-        card("تسهیلات فعال",String.valueOf(db.getActiveLoanCount()));
-        body.addView(text("دسترسی سریع",18,navy,true));
-        actionTile("＋ ثبت عضو جدید",this::showAddMember);
-        actionTile("مدیریت اعضا و سهم ماهانه",this::showMembers);
-        actionTile("ثبت تسهیلات جدید",this::showLoan);
-        actionTile("ثبت تراکنش",this::showTransaction);
+        TextView heading=text("سامانه مدیریت صندوق",22,Color.WHITE,true);
+        heading.setGravity(Gravity.CENTER); hero.addView(heading);
+        TextView sub=text("اعضا، تسهیلات و گردش مالی",14,Color.rgb(195,218,230),false);
+        sub.setGravity(Gravity.CENTER); hero.addView(sub);
+        body.addView(hero);
+        body.addView(text("نمای کلی",19,navy,true));
+        LinearLayout stats=new LinearLayout(this);
+        stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        body.addView(stats);
+        dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
+        dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
+        body.addView(text("عملیات صندوق",19,navy,true));
+        actionTile("＋  ثبت عضو جدید",this::showAddMember);
+        actionTile("＋  ثبت تسهیلات",this::showLoan);
+        actionTile("＋  ثبت تراکنش",this::showTransaction);
+        body.addView(text("مدیریت و گزارش",19,navy,true));
+        actionTile("اعضا و سهم ماهانه",this::showMembers);
         actionTile("فهرست تسهیلات",this::showLoans);
-        actionTile("فهرست تراکنش‌ها",this::showTransactions);
+        actionTile("گردش تراکنش‌ها",this::showTransactions);
         actionTile("تنظیمات کارمزد",this::showSettings);
+    }
+
+    private void dashboardStat(LinearLayout parent,String label,String value,Runnable action) {
+        LinearLayout tile=new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setBackground(panel(Color.WHITE,18));
+        tile.setPadding(dp(12),dp(12),dp(12),dp(12));
+        tile.setElevation(dp(2));
+        tile.addView(text(label,14,ink,false));
+        tile.addView(text(value,26,Color.rgb(0,126,133),true));
+        tile.setOnClickListener(v->action.run());
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+        lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
     }
 
     private void showSettings() {
