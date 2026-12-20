@@ -192,14 +192,28 @@ public class MainActivity extends Activity {
         lp.setMargins(0,0,0,dp(12)); body.addView(c,lp);
     }
     private void actionTile(String label, Runnable action) {
-        TextView t=text(label,17,navy,true); t.setBackground(panel(Color.WHITE,14));
-        t.setPadding(dp(18),dp(17),dp(18),dp(17)); t.setElevation(dp(2));
-        android.graphics.drawable.GradientDrawable tile=panel(Color.WHITE,14); tile.setStroke(dp(1),Color.rgb(215,230,233));
-        t.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2200A8A8),tile,null));
-        t.setCompoundDrawablesWithIntrinsicBounds(0,0,android.R.drawable.ic_menu_more,0); t.setCompoundDrawablePadding(dp(10));
-        t.setOnClickListener(v->action.run());
+        LinearLayout tile=new LinearLayout(this);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(12),dp(10),dp(12),dp(10));
+        android.graphics.drawable.GradientDrawable bg=panel(Color.WHITE,18);
+        bg.setStroke(dp(1),Color.rgb(218,231,236));
+        tile.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2200A8A8),bg,null));
+        tile.setElevation(dp(2));
+        String symbol="‹"; int color=Color.rgb(0,128,133);
+        if(label.contains("عضو")) {symbol="♟"; color=Color.rgb(36,123,170);}
+        else if(label.contains("تسهیلات") || label.contains("وام")) {symbol="٪"; color=Color.rgb(108,75,171);}
+        else if(label.contains("تراکنش")) {symbol="⇄"; color=Color.rgb(0,140,130);}
+        else if(label.contains("گزارش")) {symbol="▤"; color=Color.rgb(32,115,169);}
+        else if(label.contains("پشتیبان")) {symbol="☁"; color=Color.rgb(0,120,143);}
+        else if(label.contains("تنظیم")) {symbol="⚙"; color=Color.rgb(91,106,123);}
+        TextView icon=text(symbol,25,Color.WHITE,true);
+        icon.setGravity(Gravity.CENTER); icon.setBackground(panel(color,14));
+        tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView name=text(label,17,navy,true); name.setPadding(dp(12),0,dp(8),0);
+        tile.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        tile.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0,0,0,dp(10)); body.addView(t,lp);
+        lp.setMargins(0,0,0,dp(10)); body.addView(tile,lp);
     }
     private java.util.Calendar persianYearStart(int jy) {
         int[] breaks={-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178};
@@ -373,29 +387,54 @@ public class MainActivity extends Activity {
     }
 
     private void memberMenu(View anchor,long id,String name,boolean active) {
-        android.widget.PopupMenu menu=new android.widget.PopupMenu(this,anchor);
         String[] items={"ثبت واریز به سپرده","ثبت برداشت از سپرده","ثبت وام",
-            "لیست واریزهای سپرده","لیست برداشت های سپرده","لیست وام‌ها","لیست اقساط",
+            "لیست واریزهای سپرده","لیست برداشت‌های سپرده","لیست وام‌ها","لیست اقساط",
             "ارسال گزارش","ویرایش","لغو عضویت","حذف"};
-        for(int i=0;i<items.length;i++) menu.getMenu().add(0,i+1,i,items[i]);
-        for(int i=1;i<=3;i++) menu.getMenu().findItem(i).setEnabled(active);
-        menu.getMenu().findItem(10).setEnabled(active);
-        menu.setOnMenuItemClickListener(item->{
-            switch(item.getItemId()) {
-                case 1: showTransaction(id,false); break;
-                case 2: showTransaction(id,true); break;
-                case 3: showLoan(id); break;
-                case 4: memberHistory(id,name,0); break;
-                case 5: memberHistory(id,name,1); break;
-                case 6: memberHistory(id,name,2); break;
-                case 7: memberHistory(id,name,3); break;
-                case 8: report(id,true); break;
-                case 9: editMember(id); break;
-                case 10: confirmMemberAction(id,name,false); break;
-                case 11: confirmMemberAction(id,name,true); break;
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL); panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        TextView title=text(name,21,Color.WHITE,true);
+        title.setGravity(Gravity.CENTER); title.setBackground(gradient(navy,Color.rgb(0,119,124),0));
+        title.setPadding(dp(12),dp(18),dp(12),dp(18)); panel.addView(title);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout rows=new LinearLayout(this); rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(dp(12),dp(6),dp(12),dp(6)); scroll.addView(rows); panel.addView(scroll);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
+        String[] symbols={"+","−","+","≡","≡","≡","≡","↑","✎","−","×"};
+        for(int i=0;i<items.length;i++){
+            final int which=i;
+            if(i==3 || i==7 || i==8){
+                View line=new View(this); line.setBackgroundColor(Color.rgb(220,230,234));
+                rows.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
             }
-            return true;
-        }); menu.show();
+            boolean enabled=active || !(i<3 || i==9);
+            LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(8),dp(8),dp(8),dp(8));
+            int color=i<3?Color.rgb(0,145,116):i<7?Color.rgb(0,130,175):i==7?Color.rgb(108,75,171):i==9?Color.rgb(210,133,22):i==10?Color.rgb(197,57,62):Color.rgb(91,106,123);
+            TextView icon=text(symbols[i],20,Color.WHITE,true); icon.setGravity(Gravity.CENTER); icon.setBackground(panel(color,18));
+            row.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(36)));
+            TextView label=text(items[i],16,ink,false); label.setPadding(dp(12),0,dp(4),0);
+            row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+            if(!enabled) row.setAlpha(0.4f);
+            row.setEnabled(enabled);
+            row.setOnClickListener(v->{
+                dialog.dismiss();
+                switch(which) {
+                    case 0: showTransaction(id,false); break;
+                    case 1: showTransaction(id,true); break;
+                    case 2: showLoan(id); break;
+                    case 3: memberHistory(id,name,0); break;
+                    case 4: memberHistory(id,name,1); break;
+                    case 5: memberHistory(id,name,2); break;
+                    case 6: memberHistory(id,name,3); break;
+                    case 7: report(id,true); break;
+                    case 8: editMember(id); break;
+                    case 9: confirmMemberAction(id,name,false); break;
+                    case 10: confirmMemberAction(id,name,true); break;
+                }
+            });
+            rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        }
+        dialog.show();
     }
 
     private void memberHistory(long id,String name,int type) {
