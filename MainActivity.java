@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if(!unlocked) { super.onBackPressed(); return; }
         switch(currentPage) {
-            case "صندوق مهر و همبستگی قشم": super.onBackPressed(); break;
+            case "صندوق مهر و همبستگی قشم": case "صندوق من": super.onBackPressed(); break;
             case "ثبت وام اضطراری": showEmergency(); break;
             case "ثبت عضو جدید": showMembers(); break;
             case "ثبت تسهیلات": showLoans(); break;
