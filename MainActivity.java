@@ -265,6 +265,27 @@ public class MainActivity extends Activity {
         TextView date=text(todayPersian(),16,Color.rgb(0,105,112),true);
         date.setGravity(Gravity.CENTER); date.setBackground(panel(Color.rgb(220,244,242),14));
         LinearLayout.LayoutParams dateLp=new LinearLayout.LayoutParams(-1,-2); dateLp.setMargins(0,dp(12),0,dp(4)); body.addView(date,dateLp);
+        long deposits=0, withdrawals=0, principal=0;
+        try(Cursor c=db.reportTransactions(-1)) {
+            while(c.moveToNext()) {
+                if("دریافت".equals(c.getString(2)) && "سهم عضویت ماهانه".equals(c.getString(3))) deposits+=c.getLong(4);
+                if(!"دریافت".equals(c.getString(2)) && "عودت مانده سهام عضویت".equals(c.getString(3))) withdrawals+=c.getLong(4);
+            }
+        }
+        try(Cursor c=db.reportLoans(-1)) { while(c.moveToNext()) principal+=c.getLong(2); }
+        LinearLayout finance=new LinearLayout(this);
+        finance.setOrientation(LinearLayout.VERTICAL);
+        finance.setBackground(gradient(navy,Color.rgb(0,113,119),22));
+        finance.setPadding(dp(16),dp(12),dp(16),dp(12));
+        finance.setElevation(dp(3));
+        TextView fl=text("خلاصه مالی صندوق",19,Color.WHITE,true); finance.addView(fl);
+        TextView balance=text("مانده سهام عضویت\n"+faNumber((deposits-withdrawals)/10)+" تومان",21,Color.WHITE,true);
+        finance.addView(balance);
+        TextView loans=text("مجموع مبلغ وام‌های ثبت‌شده: "+faNumber(principal/10)+" تومان",15,Color.rgb(205,240,237),false);
+        finance.addView(loans);
+        finance.setOnClickListener(v->showReports());
+        LinearLayout.LayoutParams financeLp=new LinearLayout.LayoutParams(-1,-2);
+        financeLp.setMargins(0,dp(8),0,dp(10)); body.addView(finance,financeLp);
         body.addView(text("نمای کلی",19,navy,true));
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
