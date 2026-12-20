@@ -118,7 +118,16 @@ public class MainActivity extends Activity {
         base("داشبورد صندوق");
         TextView hero=text("صندوق مهر و همبستگی قشم\nمدیریت مالی و اعضا",21,Color.WHITE,true);
         hero.setBackground(panel(navy,22)); hero.setPadding(dp(20),dp(24),dp(20),dp(24));
-        body.addView(hero); body.addView(text("نمای کلی صندوق",18,navy,true));
+        body.addView(hero);
+        int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
+        if(logoId!=0){
+            android.widget.ImageView logo=new android.widget.ImageView(this);
+            logo.setImageResource(logoId); logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            logo.setContentDescription("نشان صندوق مهر و همبستگی قشم");
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(112),dp(112));
+            lp.gravity=Gravity.CENTER_HORIZONTAL; lp.setMargins(0,dp(12),0,dp(8)); body.addView(logo,lp);
+        }
+        body.addView(text("نمای کلی صندوق",18,navy,true));
         card("اعضای فعال",String.valueOf(db.getMemberCount()));
         card("تسهیلات فعال",String.valueOf(db.getActiveLoanCount()));
         body.addView(text("دسترسی سریع",18,navy,true));
