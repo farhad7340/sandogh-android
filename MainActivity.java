@@ -32,11 +32,8 @@ public class MainActivity extends Activity {
     private int accentDark, accentLight, mid, light, soft;
     private static final String[] THEME_NAMES = {"سرمه‌ای و نارنجی", "بنفش و طلایی", "سبز تیره و سبز روشن"};
     private void loadTheme() {
-        int theme = prefs.getInt("theme", 2);
-        int[] primary = {0xff101d35, 0xff382052, 0xff124c40};
-        int[] secondary = {0xfff28a20, 0xffc48b22, 0xff65c9a1};
-        navy = primary[theme >= 0 && theme < 3 ? theme : 0];
-        teal = secondary[theme >= 0 && theme < 3 ? theme : 0];
+        navy = 0xff101f38;
+        teal = 0xff19b6b0;
         accentDark = blend(navy, teal, 0.30f);
         mid = blend(navy, teal, 0.65f);
         accentLight = blend(navy, teal, 0.85f);
@@ -460,7 +457,7 @@ public class MainActivity extends Activity {
         summary.setBackground(gradient(0xff142b48,0xff285779,22));
         summary.setElevation(dp(4));
         TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true); summaryTitle.setGravity(Gravity.CENTER); summary.addView(summaryTitle);
-        TextView balance=text("مانده فعلی صندوق\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
+        TextView balance=text("مانده فعلی\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
         balance.setBackground(gradient(0xff087f8c,0xff149eae,16));
         balance.setPadding(dp(14),dp(12),dp(14),dp(12));
         balance.setGravity(Gravity.CENTER); summary.addView(balance);
@@ -626,8 +623,6 @@ public class MainActivity extends Activity {
 
     private void showSettings() {
         base("تنظیمات صندوق");
-        body.addView(text("انتخاب تم برنامه", 20, navy, true));
-        body.addView(button("تم فعلی: " + THEME_NAMES[Math.max(0, Math.min(2, prefs.getInt("theme", 0)))], this::chooseTheme));
         body.addView(button(prefs.getBoolean("pin_disabled",false) ? "فعال کردن رمز ورود" : "غیرفعال کردن رمز ورود", () -> {
             if(prefs.getBoolean("pin_disabled",false)) {
                 prefs.edit().remove("pin_disabled").remove("pin_hash").remove("pin_salt").putBoolean("fingerprint",false).apply();
