@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
     private Button button(String s, Runnable action) {
         Button b = new Button(this); b.setText(s); b.setTextColor(Color.WHITE);
         b.setAllCaps(false); b.setBackgroundTintList(null);
-        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), panel(Color.rgb(0,128,133),14), null));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), panel(Color.rgb(0,137,157),14), null));
         b.setMinHeight(dp(48)); b.setElevation(dp(1));
         b.setOnClickListener(v -> action.run());
         return b;
@@ -178,11 +178,11 @@ public class MainActivity extends Activity {
         root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackgroundColor(Color.rgb(232,239,245));
+        root.setBackgroundColor(Color.rgb(237,243,250));
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(10),dp(8),dp(12),dp(8));
-        header.setBackground(gradient(Color.rgb(0,77,79),Color.rgb(0,132,116),0));
+        header.setBackground(gradient(Color.rgb(16,29,53),Color.rgb(24,70,113),0));
         TextView menu=text("☰",29,Color.WHITE,true);
         menu.setGravity(Gravity.CENTER);
         header.addView(menu,new LinearLayout.LayoutParams(dp(54),dp(52)));
@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
         top.setOrientation(LinearLayout.VERTICAL);
         top.setGravity(Gravity.CENTER);
         top.setPadding(dp(16),dp(22),dp(16),dp(18));
-        top.setBackground(gradient(Color.rgb(0,67,70),Color.rgb(0,137,119),0));
+        top.setBackground(gradient(Color.rgb(16,29,53),Color.rgb(18,76,116),0));
         int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
         if(logoId!=0) {
             android.widget.ImageView logo=new android.widget.ImageView(this);
@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
         top.addView(brand);
         TextView date=text("امروز، "+todayPersian(),14,Color.WHITE,false);
         date.setGravity(Gravity.CENTER);
-        date.setBackground(panel(Color.rgb(0,105,99),30));
+        date.setBackground(panel(Color.rgb(0,120,143),30));
         LinearLayout.LayoutParams dateLp=new LinearLayout.LayoutParams(-1,-2);
         dateLp.setMargins(0,dp(12),0,0);
         top.addView(date,dateLp);
@@ -256,7 +256,7 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12),dp(10),dp(12),dp(10));
-        TextView icon=text(symbol,23,Color.rgb(0,119,124),true);
+        TextView icon=text(symbol,23,Color.rgb(0,125,155),true);
         icon.setGravity(Gravity.CENTER);
         row.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));
         TextView name=text(label,17,ink,false);
@@ -272,7 +272,7 @@ public class MainActivity extends Activity {
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(18),dp(12),dp(18),dp(12)); c.setBackground(panel(Color.WHITE,18));
         c.setElevation(dp(2));
-        c.addView(text(title,15,ink,false)); c.addView(text(value,26,Color.rgb(0,126,133),true));
+        c.addView(text(title,15,ink,false)); c.addView(text(value,26,Color.rgb(0,125,155),true));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
         lp.setMargins(0,0,0,dp(12)); body.addView(c,lp);
     }
@@ -331,16 +331,16 @@ public class MainActivity extends Activity {
         LinearLayout hero=new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER);
-        hero.setBackground(gradient(navy,Color.rgb(0,112,119),24));
+        hero.setBackground(gradient(navy,Color.rgb(20,73,112),24));
         hero.setElevation(dp(3));
-        hero.setPadding(dp(18),dp(20),dp(18),dp(20));
+        hero.setPadding(dp(14),dp(10),dp(14),dp(10));
         int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
         if(logoId!=0){
             android.widget.ImageView logo=new android.widget.ImageView(this);
             logo.setImageResource(logoId);
             logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             logo.setContentDescription("نشان صندوق");
-            hero.addView(logo,new LinearLayout.LayoutParams(dp(120),dp(120)));
+            hero.addView(logo,new LinearLayout.LayoutParams(dp(72),dp(72)));
         }
         TextView heading=text("سامانه مدیریت صندوق",22,Color.WHITE,true);
         heading.setGravity(Gravity.CENTER); hero.addView(heading);
@@ -372,7 +372,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout finance=new LinearLayout(this);
         finance.setOrientation(LinearLayout.VERTICAL);
-        finance.setBackground(gradient(navy,Color.rgb(0,113,119),22));
+        finance.setBackground(gradient(navy,Color.rgb(20,73,112),22));
         finance.setPadding(dp(16),dp(12),dp(16),dp(12));
         finance.setElevation(dp(3));
         TextView fl=text("خلاصه مالی صندوق",19,Color.WHITE,true); finance.addView(fl);
@@ -393,22 +393,6 @@ public class MainActivity extends Activity {
         body.addView(stats);
         dashboardStat(stats,"اعضای فعال",String.valueOf(db.getMemberCount()),this::showMembers);
         dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
-        addHomeFinanceCard("موجودی و سرمایه صندوق",
-            "جمع کل دریافتی‌ها: "+faNumber(received/10)+" تومان",
-            "جمع کل پرداختی‌ها: "+faNumber(paid/10)+" تومان",
-            "مانده سهام عضویت: "+faNumber((deposits-withdrawals)/10)+" تومان");
-        addHomeFinanceCard("سپرده‌ها",
-            "واریز سهم عضویت: "+faNumber(deposits/10)+" تومان",
-            "برداشت و عودت: "+faNumber(withdrawals/10)+" تومان",
-            "تعداد واریزی‌ها: "+faNumber(depositCount)+" نوبت");
-        addHomeFinanceCard("تسهیلات و بازپرداخت",
-            "مجموع تسهیلات ثبت‌شده: "+faNumber(principal/10)+" تومان",
-            "تعداد تسهیلات: "+faNumber(loanCount)+" فقره",
-            "اقساط وصول‌شده: "+faNumber(repayments/10)+" تومان");
-        addHomeFinanceCard("گردش مالی",
-            "تعداد کل تراکنش‌ها: "+faNumber(transactionCount),
-            "تعداد اقساط وصول‌شده: "+faNumber(repaymentCount)+" نوبت",
-            "برای گزارش‌های کامل، از منوی کناری استفاده کنید");
 
     }
 
@@ -418,10 +402,10 @@ public class MainActivity extends Activity {
         c.setPadding(dp(16),dp(12),dp(16),dp(12));
         c.setBackground(panel(Color.WHITE,18));
         c.setElevation(dp(2));
-        c.addView(text(title,18,Color.rgb(0,91,99),true));
+        c.addView(text(title,18,Color.rgb(22,59,96),true));
         c.addView(text(line1,15,ink,false));
         c.addView(text(line2,15,ink,false));
-        c.addView(text(line3,15,Color.rgb(0,125,132),true));
+        c.addView(text(line3,15,Color.rgb(0,125,155),true));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
         lp.setMargins(0,0,0,dp(12));
         body.addView(c,lp);
@@ -434,7 +418,7 @@ public class MainActivity extends Activity {
         tile.setPadding(dp(12),dp(12),dp(12),dp(12));
         tile.setElevation(dp(2));
         tile.addView(text(label,14,ink,false));
-        tile.addView(text(value,26,Color.rgb(0,126,133),true));
+        tile.addView(text(value,26,Color.rgb(0,125,155),true));
         tile.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
         lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
@@ -545,7 +529,7 @@ public class MainActivity extends Activity {
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL); panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView title=text(name,21,Color.WHITE,true);
-        title.setGravity(Gravity.CENTER); title.setBackground(gradient(navy,Color.rgb(0,119,124),0));
+        title.setGravity(Gravity.CENTER); title.setBackground(gradient(navy,Color.rgb(0,125,155),0));
         title.setPadding(dp(12),dp(18),dp(12),dp(18)); panel.addView(title);
         ScrollView scroll=new ScrollView(this);
         LinearLayout rows=new LinearLayout(this); rows.setOrientation(LinearLayout.VERTICAL);
