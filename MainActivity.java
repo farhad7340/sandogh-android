@@ -827,6 +827,7 @@ public class MainActivity extends Activity {
     private String pendingReceiptName;
     private TextView receiptLabel;
     private long receiptToExport;
+    private String documentExportType;
     private void chooseDocument() {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,45);
@@ -856,7 +857,7 @@ public class MainActivity extends Activity {
                 if(request==45) { pendingDocument=out.toByteArray(); pendingDocumentName=name; if(documentLabel!=null) documentLabel.setText("پیوست: "+name); }
                 else { pendingReceipt=out.toByteArray(); pendingReceiptName=name; if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name); }
             } else if(request==42) {
-                try(Cursor c=db.receipt(receiptToExport)) {
+                try(Cursor c=documentExportType==null ? db.receipt(receiptToExport) : db.document(documentExportType,receiptToExport)) {
                     if(!c.moveToFirst()) throw new java.io.IOException("رسید پیدا نشد");
                     try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)) { out.write(c.getBlob(1)); }
                 }
@@ -898,10 +899,24 @@ public class MainActivity extends Activity {
         } catch(Exception e) { toast("خطا: "+e.getMessage()); }
     }
     private void exportReceipt(long id,String name) {
-        receiptToExport=id;
+        receiptToExport=id; documentExportType=null;
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
         i.putExtra(android.content.Intent.EXTRA_TITLE,name); startActivityForResult(i,42);
+    }
+    private void exportDocument(String type,long id,String name) {
+        receiptToExport=id; documentExportType=type;
+        android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
+        i.putExtra(android.content.Intent.EXTRA_TITLE,name); startActivityForResult(i,42);
+    }
+    private void documentButton(String type,long id) {
+        try(Cursor c=db.document(type,id)) {
+            if(c.moveToFirst()) {
+                String name=c.getString(0);
+                body.addView(button("دریافت درخواست: "+name,()->exportDocument(type,id,name)));
+            }
+        }
     }
     private void showBackup() {
         base("پشتیبان‌گیری و بازیابی");
@@ -991,6 +1006,7 @@ public class MainActivity extends Activity {
                 view.setPadding(16, 18, 16, 18);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.setMargins(0, 8, 0, 8); body.addView(view, lp);
+                documentButton("loan",c.getLong(0));
             }
         }
         body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
