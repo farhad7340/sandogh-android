@@ -1061,6 +1061,12 @@ public class MainActivity extends Activity {
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,true);
         }));
     }
+    private String faDigits(long n) {
+        String v=Long.toString(n);
+        String digits="۰۱۲۳۴۵۶۷۸۹"; StringBuilder b=new StringBuilder();
+        for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
+        return b.toString();
+    }
     private String faNumber(long n) {
         String v=String.format(Locale.US,"%,d",n).replace(',', '٬');
         String digits="۰۱۲۳۴۵۶۷۸۹"; StringBuilder b=new StringBuilder();
