@@ -1068,7 +1068,7 @@ public class MainActivity extends Activity {
         return b.toString();
     }
     private String fundSummary() {
-        long members=0, active=0, loans=0, open=0, principal=0, deposits=0, withdrawals=0, received=0, paid=0;
+        long members=0, active=0, loans=0, open=0, principal=0, deposits=0, withdrawals=0, received=0, paid=0, repayments=0;
         try(Cursor c=db.getMembers("")) {
             while(c.moveToNext()) { members++; if(c.getInt(5)==1) active++; }
         }
@@ -1081,6 +1081,7 @@ public class MainActivity extends Activity {
                 boolean incoming="دریافت".equals(c.getString(2));
                 if(incoming) received+=value; else paid+=value;
                 if("سهم عضویت ماهانه".equals(c.getString(3)) && incoming) deposits+=value;
+                if("پرداخت قسط تسهیلات".equals(c.getString(3)) && incoming) repayments+=value;
                 if("عودت مانده سهام عضویت".equals(c.getString(3)) && !incoming) withdrawals+=value;
             }
         }
@@ -1092,6 +1093,7 @@ public class MainActivity extends Activity {
           +"واریزها: "+faNumber(received/10)+t+"\nبرداشت‌ها: "+faNumber(paid/10)+t+"\n\n"
           +"وام‌ها: "+faNumber(principal/10)+t+"\n"+line
           +"وام‌های اقساطی: "+faNumber(loans)+" مورد\nوام‌های اضطراری: "+unknown+"\n\n"
+          +"اقساط دریافت‌شده: "+faNumber(repayments/10)+t+"\n\n"
           +"مانده وام‌ها: "+unknown+"\n"+line
           +"مانده وام‌های اقساطی: "+unknown+"\nمانده وام‌های اضطراری: "+unknown+"\n\n"
           +"معوقه وام‌ها: "+unknown+"\n"+line
@@ -1101,7 +1103,7 @@ public class MainActivity extends Activity {
           +"تعداد کل اعضا: "+faNumber(members)+"\n"+line
           +"اعضای کنونی: "+faNumber(active)+"\nاعضای انصرافی: "+faNumber(members-active)+"\n\n"
           +"تعداد کل وام‌ها: "+faNumber(loans)+"\n"+line
-          +"وام‌های اقساطی: "+unknown+"\nوام‌های اضطراری: "+unknown+"\n\n"
+          +"وام‌های اقساطی: "+faNumber(loans)+"\nوام‌های اضطراری: "+unknown+"\n\n"
           +"تعداد کل وام‌های تسویه‌نشده: "+faNumber(open)+"\n"+line
           +"وام‌های تسویه‌نشده اقساطی: "+faNumber(open)+"\nوام‌های تسویه‌نشده اضطراری: "+unknown;
         return out;
