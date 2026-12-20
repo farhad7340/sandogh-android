@@ -294,16 +294,21 @@ public class MainActivity extends Activity {
                     String masked = nid != null && nid.length() == 10
                             ? nid.substring(0, 3) + "****" + nid.substring(7) : nid;
                     long monthly = db.getCurrentContribution(id);
-                    TextView item = text(c.getString(2) + " " + c.getString(3)
-                            + "\nکد ملی: " + masked
-                            + "\nموبایل: " + (c.getString(4) == null ? "" : c.getString(4))
-                            + "\nسهم ماهانه فعلی: " + money(monthly) + " تومان"
-                            + "\nبرای مشاهده پرونده و تغییر سهم لمس کنید",
-                            15, ink, true);
-                    item.setBackgroundColor(Color.WHITE); item.setPadding(16, 18, 16, 18);
-                    item.setOnClickListener(v -> showMemberDetails(id));
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                    lp.setMargins(0, 8, 0, 8); results.addView(item, lp);
+                    String name=c.getString(2)+" "+c.getString(3);
+                    boolean active=c.getInt(5)==1;
+                    LinearLayout row=new LinearLayout(MainActivity.this);
+                    row.setGravity(Gravity.CENTER_VERTICAL); row.setBackground(panel(Color.WHITE,12));
+                    TextView item=text(name+"\nکد ملی: "+masked+"\nموبایل: "+(c.getString(4)==null?"":c.getString(4))
+                        +"\nسهم ماهانه: "+money(monthly)+" تومان"+(active?"":"\nعضویت لغوشده"),15,ink,true);
+                    item.setPadding(dp(12),dp(12),dp(8),dp(12));
+                    item.setOnClickListener(v->showMemberDetails(id));
+                    row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+                    Button more=button("⋮",()->{});
+                    more.setContentDescription("عملیات عضو "+name);
+                    more.setOnClickListener(v->memberMenu(v,id,name,active));
+                    row.addView(more,new LinearLayout.LayoutParams(dp(52),dp(52)));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+                    lp.setMargins(0,8,0,8); results.addView(row,lp);
                 }
                 if (!found) results.addView(text("عضوی پیدا نشد.", 15, ink, false));
             }
@@ -315,6 +320,105 @@ public class MainActivity extends Activity {
         });
         body.addView(button("＋ افزودن عضو", this::showAddMember));
         refresh.run();
+    }
+
+    private void selectMember(MemberSelection selection,long id) {
+        for(java.util.Map.Entry<String,Long> e:selection.ids.entrySet()) {
+            if(e.getValue()==id) { selection.input.setText(e.getKey(),false); return; }
+        }
+        toast("عضو فعال پیدا نشد.");
+    }
+
+    private void memberMenu(View anchor,long id,String name,boolean active) {
+        android.widget.PopupMenu menu=new android.widget.PopupMenu(this,anchor);
+        String[] items={"ثبت واریز به سپرده","ثبت برداشت از سپرده","ثبت وام",
+            "لیست واریزهای سپرده","لیست برداشت های سپرده","لیست وام‌ها","لیست اقساط",
+            "ارسال گزارش","ویرایش","لغو عضویت","حذف"};
+        for(int i=0;i<items.length;i++) menu.getMenu().add(0,i+1,i,items[i]);
+        for(int i=1;i<=3;i++) menu.getMenu().findItem(i).setEnabled(active);
+        menu.getMenu().findItem(10).setEnabled(active);
+        menu.setOnMenuItemClickListener(item->{
+            switch(item.getItemId()) {
+                case 1: showTransaction(id,false); break;
+                case 2: showTransaction(id,true); break;
+                case 3: showLoan(id); break;
+                case 4: memberHistory(id,name,0); break;
+                case 5: memberHistory(id,name,1); break;
+                case 6: memberHistory(id,name,2); break;
+                case 7: memberHistory(id,name,3); break;
+                case 8: report(id,true); break;
+                case 9: editMember(id); break;
+                case 10: confirmMemberAction(id,name,false); break;
+                case 11: confirmMemberAction(id,name,true); break;
+            }
+            return true;
+        }); menu.show();
+    }
+
+    private void memberHistory(long id,String name,int type) {
+        String[] titles={"واریزهای سپرده","برداشت‌های سپرده","وام‌ها","اقساط"};
+        base(titles[type]+" - "+name);
+        int count=0; long total=0;
+        if(type==2) {
+            try(Cursor c=db.reportLoans(id)) {
+                while(c.moveToNext()) {
+                    count++; total+=c.getLong(2);
+                    body.addView(text("مبلغ: "+money(c.getLong(2)/10)+" تومان\\nتاریخ: "+c.getString(4)
+                        +"\\nتعداد اقساط: "+c.getInt(3)+" | کارمزد: "+c.getDouble(6)+"٪\\nوضعیت: "+c.getString(5),15,ink,true));
+                }
+            }
+        } else {
+            try(Cursor c=db.reportTransactions(id)) {
+                while(c.moveToNext()) {
+                    String kind=c.getString(2),cat=c.getString(3);
+                    boolean match=type==0?"دریافت".equals(kind)&&"سهم عضویت ماهانه".equals(cat):
+                        type==1?"پرداخت".equals(kind)&&"عودت مانده سهام عضویت".equals(cat):
+                        "دریافت".equals(kind)&&"پرداخت قسط تسهیلات".equals(cat);
+                    if(!match) continue;
+                    count++; total+=c.getLong(4);
+                    body.addView(text("مبلغ: "+money(c.getLong(4)/10)+" تومان\\nتاریخ: "+c.getString(5)
+                        +"\\nتوضیحات: "+(c.getString(6)==null?"":c.getString(6)),15,ink,true));
+                    long tid=c.getLong(7);
+                    try(Cursor r=db.receipt(tid)) { if(r.moveToFirst()) {
+                        String filename=r.getString(0);
+                        body.addView(button("دریافت رسید: "+filename,()->exportReceipt(tid,filename)));
+                    }}
+                }
+            }
+        }
+        if(count==0) body.addView(text("سابقه‌ای ثبت نشده است.",15,ink,false));
+        body.addView(text("تعداد: "+faNumber(count)+" | جمع: "+money(total/10)+" تومان",17,navy,true));
+        body.addView(button("بازگشت به اعضا",this::showMembers));
+    }
+
+    private void confirmMemberAction(long id,String name,boolean delete) {
+        new AlertDialog.Builder(this).setTitle(delete?"حذف عضو":"لغو عضویت")
+            .setMessage(delete?"عضو «"+name+"» حذف شود؟ در صورت داشتن سابقه مالی، حذف مجاز نیست.":
+                "عضویت «"+name+"» لغو شود؟ سوابق مالی حفظ می‌شود.")
+            .setNegativeButton("انصراف",null).setPositiveButton("تأیید",(d,w)->{
+                boolean ok=delete?db.deleteMember(id):db.setMemberActive(id,false);
+                toast(ok?"عملیات انجام شد.":"عملیات انجام نشد؛ ممکن است عضو سابقه مالی داشته باشد.");
+                showMembers();
+            }).show();
+    }
+
+    private void editMember(long id) {
+        try(Cursor c=db.getMember(id)) {
+            if(!c.moveToFirst()) return;
+            base("ویرایش عضو");
+            EditText first=field("نام",InputType.TYPE_CLASS_TEXT); first.setText(c.getString(2));
+            EditText last=field("نام خانوادگی",InputType.TYPE_CLASS_TEXT); last.setText(c.getString(3));
+            EditText nid=field("کد ملی",InputType.TYPE_CLASS_NUMBER); nid.setText(c.getString(1));
+            EditText mobile=field("موبایل",InputType.TYPE_CLASS_PHONE); mobile.setText(c.getString(4));
+            body.addView(button("ذخیره تغییرات",()->{
+                String n=toEnglishDigits(nid.getText().toString().trim());
+                String f=first.getText().toString().trim(), l=last.getText().toString().trim();
+                if(f.isEmpty()||l.isEmpty()||n.length()!=10||!validNationalId(n)) {toast("نام و کد ملی را بررسی کنید.");return;}
+                if(db.updateMember(id,n,f,l,mobile.getText().toString().trim())) {toast("ویرایش انجام شد.");showMembers();}
+                else toast("ویرایش انجام نشد؛ کد ملی تکراری است یا خطایی رخ داده است.");
+            }));
+            body.addView(button("بازگشت",this::showMembers));
+        }
     }
 
     private EditText field(String hint, int type) {
@@ -520,7 +624,8 @@ public class MainActivity extends Activity {
         }
         return new long[]{count,Math.max(0,balance/10)};
     }
-    private void showLoan() {
+    private void showLoan() { showLoan(-1); }
+    private void showLoan(long preset) {
         base("ثبت تسهیلات");
         body.addView(text("مشخصات تسهیلات", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
@@ -545,6 +650,7 @@ public class MainActivity extends Activity {
             }
             public void afterTextChanged(Editable e) {}
         });
+        if(preset>=0) selectMember(member,preset);
         body.addView(text("تعداد اقساط",14,ink,true));
         Spinner count = new Spinner(this);
         setOptions(count,new String[]{"12","18","24","30","36","40","48"}); body.addView(count);
@@ -665,7 +771,8 @@ public class MainActivity extends Activity {
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
         i.putExtra(android.content.Intent.EXTRA_TITLE,"sandogh-backup.db"); startActivityForResult(i,43);
     }
-    private void showTransaction() {
+    private void showTransaction() { showTransaction(-1, false); }
+    private void showTransaction(long preset, boolean withdrawal) {
         pendingReceipt=null; pendingReceiptName=null;
         base("ثبت تراکنش");
         body.addView(text("ثبت دریافت یا پرداخت", 19, navy, true));
@@ -675,13 +782,14 @@ public class MainActivity extends Activity {
         String[] kinds = {"دریافت", "پرداخت"};
         ArrayAdapter<String> ka = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, kinds);
         ka.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        kind.setAdapter(ka); body.addView(kind);
+        kind.setAdapter(ka); body.addView(kind); if(withdrawal) kind.setSelection(1);
         Spinner category = new Spinner(this);
         String[] categories = {"سهم عضویت ماهانه", "پرداخت قسط تسهیلات",
                 "تسویه کامل حساب عضو", "عودت مانده سهام عضویت", "سایر موارد"};
         ArrayAdapter<String> ca = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, categories);
         ca.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        category.setAdapter(ca); body.addView(category);
+        category.setAdapter(ca); body.addView(category); if(withdrawal) category.setSelection(3);
+        if(preset>=0) selectMember(member,preset);
         EditText value = field("مبلغ به تومان", InputType.TYPE_CLASS_NUMBER);
         EditText date = field("تاریخ تراکنش (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
         EditText note = field("توضیحات (اختیاری)", InputType.TYPE_CLASS_TEXT);
