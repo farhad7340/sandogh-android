@@ -308,7 +308,7 @@ public class MainActivity extends Activity {
         addDrawerItem(items,"ثبت عضو جدید","＋",this::showAddMember);
         addDrawerItem(items,"ثبت تسهیلات","٪",this::showLoan);
         addDrawerItem(items,"فهرست تسهیلات و وام‌ها","▣",this::showLoans);
-        addDrawerItem(items,"وام اضطراری و انتقال امتیاز","⇄",this::showEmergency);
+        addDrawerItem(items,"ثبت وام اضطراری","⇄",this::showEmergency);
         addDrawerItem(items,"ثبت تراکنش","↔",this::showTransaction);
         addDrawerItem(items,"گردش تراکنش‌ها","≡",this::showTransactions);
         addDrawerItem(items,"گزارش اعضا و صندوق","▦",this::showReports);
@@ -498,7 +498,7 @@ public class MainActivity extends Activity {
         dashboardStat(stats,"تسهیلات فعال",String.valueOf(db.getActiveLoanCount()),this::showLoans);
         body.addView(text("خدمات صندوق",20,Color.WHITE,true));
         homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
-            "ثبت تسهیلات","فهرست تسهیلات","وام اضطراری و انتقال امتیاز","گزارش اعضا و صندوق",
+            "ثبت تسهیلات","فهرست تسهیلات","ثبت وام اضطراری","گزارش اعضا و صندوق",
             "پشتیبان‌گیری و بازیابی","تنظیمات کارمزد و رمز"},
             new String[]{"♟","＋","⇄","≡","٪","▣","⇆","▤","☁","⚙"},
             new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
