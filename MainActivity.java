@@ -236,9 +236,13 @@ public class MainActivity extends Activity {
         files.add(FIRST_FUND);
         java.util.Set<String> extra=reg.getStringSet("files",new java.util.HashSet<String>());
         files.addAll(extra);
+        int step=0;
         for(String file:files) {
             String name=reg.getString("name_"+file,"صندوق مهر و همبستگی قشم");
             actionTile(name+(file.equals(fundFile())?" (فعال)":""),()->{ if(file.equals(fundFile())) showDashboard(); else switchFund(file); });
+            android.view.View panel=body.getChildAt(body.getChildCount()-1);
+            android.view.ViewGroup.LayoutParams raw=panel.getLayoutParams();
+            if(raw instanceof LinearLayout.LayoutParams) { LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)raw; lp.setMarginStart(dp(Math.min(step++,5)*12)); panel.setLayoutParams(lp); }
             if(!file.equals(FIRST_FUND)) body.addView(button("حذف صندوق: "+name,()->{
                 new AlertDialog.Builder(this).setTitle("حذف صندوق")
                     .setMessage("تمام اطلاعات صندوق «"+name+"» حذف می‌شود. مطمئن هستید؟")
@@ -1295,7 +1299,7 @@ public class MainActivity extends Activity {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
         i.putExtra(android.content.Intent.EXTRA_TITLE,online?"sandogh-online-backup.db":"sandogh-offline-backup.db");
-        if(online) toast("در پنجره بعد، سرویس فضای ابری را انتخاب کنید.");
+        if(online) toast("در پنجره بعد، Google Drive یا فضای ابری را انتخاب کنید؛ اگر نمایش داده نشد، ابتدا برنامه آن را نصب و وارد حساب شوید.");
         else toast("در پنجره بعد، حافظه گوشی را انتخاب کنید.");
         startActivityForResult(i,43);
     }
