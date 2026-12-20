@@ -927,17 +927,17 @@ public class MainActivity extends Activity {
         body.addView(button("بازگشت به سوابق",this::showEmergency));
     }
     private void printEmergency() {
-        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\\nگزارش وام‌های اضطراری ـ انتقال امتیاز\\n\\n");
+        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\nگزارش وام‌های اضطراری ـ انتقال امتیاز\n\n");
         long count=0,total=0;
         try(Cursor c=db.emergencyRecords()) {
             while(c.moveToNext()) {
                 count++; total+=c.getLong(1);
                 out.append(c.getString(0)).append(" | ").append(c.getString(2))
                   .append(" | امتیاز: ").append(faNumber(c.getLong(1))).append(" | ")
-                  .append(c.getString(3)).append("\\n");
+                  .append(c.getString(3)).append("\n");
             }
         }
-        out.append("\\nتعداد انتقال: ").append(faNumber(count)).append(" | جمع امتیاز: ").append(faNumber(total));
+        out.append("\nتعداد انتقال: ").append(faNumber(count)).append(" | جمع امتیاز: ").append(faNumber(total));
         android.print.PrintManager pm=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
         android.webkit.WebView web=new android.webkit.WebView(this);
         web.setWebViewClient(new android.webkit.WebViewClient(){
