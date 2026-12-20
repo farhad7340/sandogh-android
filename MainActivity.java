@@ -1140,8 +1140,8 @@ public class MainActivity extends Activity {
                 suggestion.setText("برای پیشنهاد خودکار، حالت دریافت را انتخاب کنید."); value.setText(""); return;
             }
             if(cat==0) {
-                proposed=db.getCurrentContribution(id);
-                detail="سهم عضویت ماهانه ثبت‌شده: "+money(proposed)+" تومان";
+                try(Cursor rates=db.getContributionHistory(id)) { while(rates.moveToNext()) proposed=rates.getLong(1); }
+                detail="سهم عضویت ماهانه اولیه: "+money(proposed)+" تومان";
             } else if(cat==1 || cat==2) {
                 long principal=0, paid=0, first=0;
                 try(Cursor c=db.reportLoans(id)) {
