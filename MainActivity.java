@@ -376,12 +376,13 @@ public class MainActivity extends Activity {
     private void showDashboard() {
         base("صندوق مهر و همبستگی قشم");
         body.setBackground(new DashboardWaves());
+        root.getChildAt(0).setBackground(gradient(0xff101d35,0xff24496b,0));
         body.setPadding(dp(12),dp(10),dp(12),dp(20));
         LinearLayout brand=new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(Gravity.CENTER);
         brand.setPadding(dp(12),dp(14),dp(12),dp(14));
-        brand.setBackground(gradient(navy,accentDark,22));
+        brand.setBackground(gradient(0xff101d35,0xff285779,22));
         brand.setElevation(dp(3));
         int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
         if(logoId!=0) {
@@ -420,11 +421,11 @@ public class MainActivity extends Activity {
         LinearLayout summary=new LinearLayout(this);
         summary.setOrientation(LinearLayout.VERTICAL);
         summary.setPadding(dp(10),dp(10),dp(10),dp(8));
-        summary.setBackground(gradient(navy,accentDark,22));
+        summary.setBackground(gradient(0xff142b48,0xff285779,22));
         summary.setElevation(dp(4));
         summary.addView(text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true));
         TextView balance=text("مانده وجوه صندوق\n"+faNumber((received-paid)/10)+" تومان",23,Color.WHITE,true);
-        balance.setBackground(panel(teal,16));
+        balance.setBackground(gradient(0xff087f8c,0xff149eae,16));
         balance.setPadding(dp(14),dp(12),dp(14),dp(12));
         summary.addView(balance);
         body.addView(summary);
@@ -436,7 +437,7 @@ public class MainActivity extends Activity {
         metricPair(metrics,"جمع پرداختی‌ها",paid/10,"سهم عضویت وصول‌شده",deposits/10);
         metricPair(metrics,"اقساط وصول‌شده",repayments/10,"مجموع تسهیلات",principal/10);
         TextView counts=text("تراکنش‌ها: "+faNumber(transactionCount)+"  |  واریز سهم: "+faNumber(depositCount)+"  |  اقساط: "+faNumber(repaymentCount)+"  |  تسهیلات: "+faNumber(loanCount),15,ink,true);
-        counts.setBackground(panel(light,14));
+        counts.setBackground(panel(0xffd5eaf7,14));
         body.addView(counts);
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -461,7 +462,7 @@ public class MainActivity extends Activity {
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setPadding(dp(8),dp(8),dp(8),dp(8));
-            tile.setBackground(gradient(light,blend(teal,Color.WHITE,0.72f),16));
+            tile.setBackground(gradient(0xfff1f8ff,0xffd5eaf7,16));
             tile.setElevation(dp(2));
             tile.addView(text(labels[i],14,ink,true));
             tile.addView(text(faNumber(values[i])+" تومان",18,navy,true));
@@ -496,13 +497,14 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(3),dp(8),dp(3),dp(8));
             tile.setMinimumHeight(dp(104));
             if(i<labels.length) {
-                tile.setBackground(gradient(blend(navy,Color.WHITE,0.82f),blend(teal,Color.WHITE,0.76f),18));
-                int[] colors={0xff22966c,0xff65c9a1,0xff168778,0xff4aab86,0xff26785c,0xff78bfa2};
+                tile.setBackground(gradient(0xfff0f7ff,0xffc8e5f4,18));
+                tile.setElevation(dp(3));
+                int[] colors={0xff147da5,0xff238dbe,0xff008c95,0xff3168ae,0xff237fa0,0xff4767a5};
                 TextView icon=text(symbols[i],26,Color.WHITE,true);
                 icon.setGravity(Gravity.CENTER);
                 icon.setBackground(gradient(colors[i%colors.length],blend(colors[i%colors.length],navy,0.25f),15));
                 tile.addView(icon,new LinearLayout.LayoutParams(dp(46),dp(46)));
-                TextView name=text(labels[i],13,ink,true);
+                TextView name=text(labels[i],13,0xff142b48,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
                 tile.addView(name);
