@@ -385,15 +385,26 @@ public class MainActivity extends Activity {
         try(Cursor c=db.reportLoans(-1)) {
             while(c.moveToNext()) { principal+=c.getLong(2); loanCount++; }
         }
-        body.addView(text("خلاصه صندوق",20,navy,true));
-        homeMetric("مانده وجوه ثبت‌شده (دریافت منهای پرداخت)",(received-paid)/10);
-        homeMetric("مانده اندوخته اعضا",(deposits-withdrawals)/10);
-        homeMetric("جمع دریافتی‌ها",received/10);
-        homeMetric("جمع پرداختی‌ها",paid/10);
-        homeMetric("سهم عضویت وصول‌شده",deposits/10);
-        homeMetric("اقساط وصول‌شده",repayments/10);
-        homeMetric("مجموع تسهیلات ثبت‌شده",principal/10);
-        TextView counts=text("تعداد تراکنش‌ها: "+faNumber(transactionCount)+" | واریز سهم: "+faNumber(depositCount)+" | اقساط: "+faNumber(repaymentCount)+" | تسهیلات: "+faNumber(loanCount),15,ink,true);
+        LinearLayout summary=new LinearLayout(this);
+        summary.setOrientation(LinearLayout.VERTICAL);
+        summary.setPadding(dp(10),dp(10),dp(10),dp(8));
+        summary.setBackground(gradient(navy,accentDark,22));
+        summary.setElevation(dp(4));
+        summary.addView(text("خلاصه صندوق",21,Color.WHITE,true));
+        TextView balance=text("مانده وجوه صندوق\\n"+faNumber((received-paid)/10)+" تومان",23,Color.WHITE,true);
+        balance.setBackground(panel(teal,16));
+        balance.setPadding(dp(14),dp(12),dp(14),dp(12));
+        summary.addView(balance);
+        body.addView(summary);
+        LinearLayout metrics=new LinearLayout(this);
+        metrics.setOrientation(LinearLayout.VERTICAL);
+        metrics.setPadding(dp(4),dp(6),dp(4),dp(6));
+        body.addView(metrics);
+        metricPair(metrics,"مانده اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
+        metricPair(metrics,"جمع پرداختی‌ها",paid/10,"سهم عضویت وصول‌شده",deposits/10);
+        metricPair(metrics,"اقساط وصول‌شده",repayments/10,"مجموع تسهیلات",principal/10);
+        TextView counts=text("تراکنش‌ها: "+faNumber(transactionCount)+"  |  واریز سهم: "+faNumber(depositCount)+"  |  اقساط: "+faNumber(repaymentCount)+"  |  تسهیلات: "+faNumber(loanCount),15,ink,true);
+        counts.setBackground(panel(light,14));
         body.addView(counts);
         LinearLayout stats=new LinearLayout(this);
         stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -407,6 +418,24 @@ public class MainActivity extends Activity {
             new String[]{"♟","＋","⇄","≡","٪","▣","⇆","▤","☁","⚙"},
             new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
                 this::showLoan,this::showLoans,this::showEmergency,this::showReports,this::showBackup,this::showSettings});
+    }
+
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv) {
+        LinearLayout row=new LinearLayout(this);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        String[] labels={a,b}; long[] values={av,bv};
+        for(int i=0;i<2;i++) {
+            LinearLayout tile=new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setPadding(dp(8),dp(8),dp(8),dp(8));
+            tile.setBackground(gradient(light,blend(teal,Color.WHITE,0.72f),16));
+            tile.setElevation(dp(2));
+            tile.addView(text(labels[i],14,ink,true));
+            tile.addView(text(faNumber(values[i])+" تومان",18,navy,true));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+            lp.setMargins(dp(4),dp(4),dp(4),dp(4)); row.addView(tile,lp);
+        }
     }
 
     private void homeMetric(String label,long amount) {
@@ -434,7 +463,7 @@ public class MainActivity extends Activity {
             tile.setGravity(Gravity.CENTER);
             tile.setPadding(dp(6),dp(10),dp(6),dp(10));
             tile.setMinimumHeight(dp(112));
-            tile.setBackground(panel(Color.WHITE,18));
+            tile.setBackground(gradient(light,blend(teal,Color.WHITE,0.72f),18));
             tile.setElevation(dp(2));
             TextView icon=text(symbols[i],26,Color.WHITE,true);
             icon.setGravity(Gravity.CENTER);
