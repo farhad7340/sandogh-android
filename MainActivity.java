@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         loadTheme();
         getWindow().setStatusBarColor(navy);
         getWindow().setNavigationBarColor(navy);
-        db = new DatabaseHelper(this);
+        db = new DatabaseHelper(this, fundFile());
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
         if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showDashboard(); }
         else if (prefs.contains("pin_hash")) lockScreen(false);
@@ -221,6 +221,41 @@ public class MainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
     }
+    private static final String FIRST_FUND="sandogh_local.db";
+    private SharedPreferences fundRegistry() { return getSharedPreferences("fund_registry",MODE_PRIVATE); }
+    private String fundFile() { return fundRegistry().getString("active",FIRST_FUND); }
+    private String fundName() { return fundRegistry().getString("name_"+fundFile(),"صندوق مهر و همبستگی قشم"); }
+    private void switchFund(String file) {
+        if(file.equals(fundFile())) { showDashboard(); return; }
+        db.close();
+        fundRegistry().edit().putString("active",file).commit();
+        db=new DatabaseHelper(this,file);
+        showDashboard();
+    }
+    private void showFunds() {
+        base("مدیریت صندوق‌ها");
+        android.content.SharedPreferences reg=fundRegistry();
+        java.util.ArrayList<String> files=new java.util.ArrayList<>();
+        files.add(FIRST_FUND);
+        java.util.Set<String> extra=reg.getStringSet("files",new java.util.HashSet<String>());
+        files.addAll(extra);
+        for(String file:files) {
+            String name=reg.getString("name_"+file,"صندوق مهر و همبستگی قشم");
+            actionTile(name+(file.equals(fundFile())?" (فعال)":""),()->switchFund(file));
+        }
+        body.addView(button("＋ ایجاد صندوق جدید",()->{
+            EditText name=new EditText(this); name.setHint("نام صندوق جدید");
+            new AlertDialog.Builder(this).setTitle("ایجاد صندوق مستقل").setView(name)
+                .setNegativeButton("انصراف",null).setPositiveButton("ایجاد",(d,w)->{
+                    String n=name.getText().toString().trim();
+                    if(n.isEmpty()) { toast("نام صندوق را وارد کنید"); return; }
+                    String file="fund_"+java.util.UUID.randomUUID().toString()+".db";
+                    java.util.HashSet<String> set=new java.util.HashSet<>(reg.getStringSet("files",new java.util.HashSet<String>()));
+                    set.add(file); reg.edit().putStringSet("files",set).putString("name_"+file,n).commit();
+                    switchFund(file);
+                }).show();
+        }));
+    }
     private void openDrawer() {
         if(drawerWindow!=null && drawerWindow.isShowing()) { drawerWindow.dismiss(); return; }
         LinearLayout drawer=new LinearLayout(this);
@@ -239,7 +274,7 @@ public class MainActivity extends Activity {
             logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             top.addView(logo,new LinearLayout.LayoutParams(dp(76),dp(76)));
         }
-        TextView brand=text("صندوق مهر و همبستگی قشم",20,Color.WHITE,true);
+        TextView brand=text(fundName(),20,Color.WHITE,true);
         brand.setGravity(Gravity.CENTER);
         top.addView(brand);
         TextView date=text("امروز، "+todayPersian(),14,Color.WHITE,false);
@@ -254,6 +289,7 @@ public class MainActivity extends Activity {
         items.setOrientation(LinearLayout.VERTICAL);
         items.setPadding(dp(10),dp(10),dp(10),dp(14));
         addDrawerItem(items,"صفحه اصلی","⌂",this::showDashboard);
+        addDrawerItem(items,"انتخاب و مدیریت صندوق‌ها","▣",this::showFunds);
         addDrawerItem(items,"اعضا","♟",this::showMembers);
         addDrawerItem(items,"ثبت عضو جدید","＋",this::showAddMember);
         addDrawerItem(items,"ثبت تسهیلات","٪",this::showLoan);
@@ -391,7 +427,7 @@ public class MainActivity extends Activity {
             logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             brand.addView(logo,new LinearLayout.LayoutParams(dp(88),dp(76)));
         }
-        TextView brandTitle=text("سامانه مدیریت صندوق",20,Color.WHITE,true);
+        TextView brandTitle=text("صندوق من",20,Color.WHITE,true);
         brandTitle.setGravity(Gravity.CENTER);
         brand.addView(brandTitle);
         body.addView(brand,new LinearLayout.LayoutParams(-1,-2));
@@ -1173,18 +1209,18 @@ public class MainActivity extends Activity {
             } else if(request==43) {
                 // Close SQLite before copying so committed changes are checkpointed.
                 db.close();
-                try(java.io.InputStream in=new java.io.FileInputStream(getDatabasePath("sandogh_local.db"));
+                try(java.io.InputStream in=new java.io.FileInputStream(getDatabasePath(fundFile()));
                     java.io.OutputStream out=getContentResolver().openOutputStream(uri)) {
                     if(out==null) throw new java.io.IOException("امکان نوشتن فایل وجود ندارد");
                     byte[] buf=new byte[8192]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
-                } finally { db=new DatabaseHelper(this); }
+                } finally { db=new DatabaseHelper(this,fundFile()); }
                 toast("نسخه پشتیبان ذخیره شد.");
             }
         } catch(Exception e) { toast("خطا: "+e.getMessage()); }
     }
     private void restoreCheckedBackup(java.io.File temp) throws Exception {
         db.close();
-        java.io.File target=getDatabasePath("sandogh_local.db");
+        java.io.File target=getDatabasePath(fundFile());
         java.io.File old=new java.io.File(target.getPath()+".previous");
         boolean moved=false;
         try {
@@ -1200,7 +1236,7 @@ public class MainActivity extends Activity {
                 target.delete(); if(moved) old.renameTo(target); throw ex;
             }
             temp.delete();
-        } finally { db=new DatabaseHelper(this); }
+        } finally { db=new DatabaseHelper(this,fundFile()); }
         toast("بازیابی انجام شد."); showDashboard();
     }
     private void exportReceipt(long id,String name) {
