@@ -97,7 +97,7 @@ jobs:
           tree=ET.parse(p)
           app=tree.getroot().find('application')
           app.set('{'+ns+'}icon','@mipmap/fund_launcher_adaptive')
-          app.set('{'+ns+'}label','صندوق مهر و همبستگی قشم')
+          app.set('{'+ns+'}label','صندوق من')
           tree.write(p,encoding='utf-8',xml_declaration=True)
           PY
 
