@@ -424,7 +424,7 @@ public class MainActivity extends Activity {
         summary.setBackground(gradient(0xff142b48,0xff285779,22));
         summary.setElevation(dp(4));
         summary.addView(text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true));
-        TextView balance=text("مانده وجوه صندوق\n"+faNumber((received-paid)/10)+" تومان",23,Color.WHITE,true);
+        TextView balance=text("مانده وجوه صندوق\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
         balance.setBackground(gradient(0xff087f8c,0xff149eae,16));
         balance.setPadding(dp(14),dp(12),dp(14),dp(12));
         summary.addView(balance);
@@ -434,7 +434,7 @@ public class MainActivity extends Activity {
         metrics.setPadding(dp(4),dp(6),dp(4),dp(6));
         body.addView(metrics);
         metricPair(metrics,"مانده اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
-        metricPair(metrics,"جمع پرداختی‌ها",paid/10,"سهم عضویت وصول‌شده",deposits/10);
+        metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"سهم عضویت وصول‌شده",deposits/10);
         metricPair(metrics,"اقساط وصول‌شده",repayments/10,"مجموع تسهیلات",principal/10);
         TextView counts=text("تراکنش‌ها: "+faNumber(transactionCount)+"  |  واریز سهم: "+faNumber(depositCount)+"  |  اقساط: "+faNumber(repaymentCount)+"  |  تسهیلات: "+faNumber(loanCount),15,ink,true);
         counts.setBackground(panel(0xffd5eaf7,14));
@@ -1401,7 +1401,7 @@ public class MainActivity extends Activity {
         String unknown="ثبت نشده";
         String t=" تومان", line="───────────────\n";
         String out="صندوق مهر و همبستگی قشم\n═══════════════\n"
-          +"موجودی صندوق: "+unknown+"\nسرمایه صندوق: "+unknown+"\n\n"
+          +"موجودی صندوق: "+faNumber((received-paid-principal)/10)+t+"\nسرمایه صندوق: "+unknown+"\n\n"
           +"سپرده‌ها: "+faNumber((deposits-withdrawals)/10)+t+"\n"+line
           +"واریزها: "+faNumber(received/10)+t+"\nبرداشت‌ها: "+faNumber(paid/10)+t+"\n\n"
           +"وام‌ها: "+faNumber(principal/10)+t+"\n"+line
