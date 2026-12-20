@@ -599,10 +599,17 @@ public class MainActivity extends Activity {
         body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
     }
 
+    private EditText reportFrom, reportTo;
+    private Spinner reportCategory;
     private void showReports() {
         base("گزارش صندوق");
         body.addView(text("برای گزارش کلی، عضو را انتخاب نکنید.",15,ink,false));
         MemberSelection member=memberPicker(true);
+        reportFrom=field("تاریخ از (اختیاری)",InputType.TYPE_CLASS_TEXT);
+        reportTo=field("تاریخ تا (اختیاری)",InputType.TYPE_CLASS_TEXT);
+        reportCategory=new Spinner(this);
+        setOptions(reportCategory,new String[]{"همه موارد","سهم عضویت ماهانه","پرداخت قسط تسهیلات","تسویه کامل حساب عضو","عودت مانده سهام عضویت","سایر موارد"});
+        body.addView(reportCategory);
         body.addView(button("گزارش کلی",()->report(-1,false)));
         body.addView(button("گزارش عضو",()->{
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,false);
@@ -612,6 +619,12 @@ public class MainActivity extends Activity {
         }));
     }
     private void report(long id,boolean sms) {
+        String from="", to="", category="";
+        if(reportFrom!=null && reportFrom.isShown()) {
+            from=reportFrom.getText().toString(); to=reportTo.getText().toString();
+            if(!from.isEmpty() && !to.isEmpty() && from.compareTo(to)>0) { toast("بازه تاریخ معتبر نیست."); return; }
+            if(reportCategory.getSelectedItemPosition()>0) category=reportCategory.getSelectedItem().toString();
+        }
         StringBuilder out=new StringBuilder("گزارش صندوق مهر و همبستگی قشم\n");
         String phone="";
         if(id>=0) try(Cursor c=db.getMember(id)) {
@@ -627,6 +640,9 @@ public class MainActivity extends Activity {
         out.append("گردش تراکنش‌ها:\n");
         try(Cursor c=db.reportTransactions(id)) {
             while(c.moveToNext()) {
+                String date=c.getString(5);
+                if((!from.isEmpty() && date.compareTo(from)<0) || (!to.isEmpty() && date.compareTo(to)>0)
+                    || (!category.isEmpty() && !category.equals(c.getString(3)))) continue;
                 long value=c.getLong(4)/10;
                 if("دریافت".equals(c.getString(2))) received+=value; else paid+=value;
                 out.append(c.getString(0)).append(" ").append(c.getString(1)).append(" | ")
