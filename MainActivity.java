@@ -612,15 +612,34 @@ public class MainActivity extends Activity {
                     found = true;
                     long id = c.getLong(0);
                     String nid = c.getString(1);
-                    String masked = nid != null && nid.length() == 10
-                            ? nid.substring(0, 3) + "****" + nid.substring(7) : nid;
+                    String masked = nid == null ? "" : nid;
+                    long[] stats = savings(id);
+                    long activePrincipal = 0, paidInstallments = 0;
+                    try (Cursor loans = db.reportLoans(id)) {
+                        while (loans.moveToNext()) {
+                            if ("ACTIVE".equals(loans.getString(5))) activePrincipal += loans.getLong(2);
+                        }
+                    }
+                    try (Cursor transactions = db.reportTransactions(id)) {
+                        while (transactions.moveToNext()) {
+                            if ("دریافت".equals(transactions.getString(2)) &&
+                                "پرداخت قسط تسهیلات".equals(transactions.getString(3)))
+                                paidInstallments += transactions.getLong(4);
+                        }
+                    }
+                    long remainingDebt = Math.max(0, activePrincipal - paidInstallments);
                     long monthly = db.getCurrentContribution(id);
                     String name=c.getString(2)+" "+c.getString(3);
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
                     row.setGravity(Gravity.CENTER_VERTICAL); row.setBackground(panel(Color.WHITE,12));
                     TextView item=text(name+"\nکد ملی: "+masked+"\nموبایل: "+(c.getString(4)==null?"":c.getString(4))
-                        +"\nسهم ماهانه: "+money(monthly)+" تومان"+(active?"":"\nعضویت لغوشده"),15,ink,true);
+                        +"\nسهم ماهانه: "+money(monthly)+" تومان"
+                        +"\nنوبت‌های واریز: "+money(stats[0])
+                        +"\nموجودی اندوخته: "+money(stats[1]/10)+" تومان"
+                        +"\nتسهیلات فعال: "+money(activePrincipal/10)+" تومان"
+                        +"\nمانده بدهی وام: "+money(remainingDebt/10)+" تومان"
+                        +(active?"":"\nعضویت لغوشده"),15,ink,true);
                     item.setPadding(dp(12),dp(12),dp(8),dp(12));
                     item.setOnClickListener(v->showMemberDetails(id));
                     row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
