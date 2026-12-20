@@ -77,6 +77,24 @@ jobs:
           tree.write(p,encoding="utf-8",xml_declaration=True)
           PY
 
+      - name: Install fund logo
+        run: |
+          set -eux
+          RES="$PROJECT_DIR/app/src/main/res"
+          mkdir -p "$RES/drawable-nodpi"
+          cp fund_logo.webp "$RES/drawable-nodpi/fund_logo.webp"
+          python3 - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          p=os.path.join(os.environ['PROJECT_DIR'],'app/src/main/AndroidManifest.xml')
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          tree=ET.parse(p)
+          app=tree.getroot().find('application')
+          app.set('{'+ns+'}icon','@drawable/fund_logo')
+          app.set('{'+ns+'}label','صندوق مهر و همبستگی قشم')
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
+
       - name: Verify Java files
         run: |
           set -eux
