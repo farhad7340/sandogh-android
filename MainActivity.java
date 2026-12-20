@@ -1405,44 +1405,67 @@ public class MainActivity extends Activity {
         for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
         return b.toString();
     }    private String fundSummary() {
-        long members=0, active=0, loans=0, open=0, principal=0, deposits=0, withdrawals=0, received=0, paid=0, repayments=0;
+        long members=0, active=0, loans=0, open=0, principal=0;
+        long deposits=0, withdrawals=0, received=0, paid=0, repayments=0;
+        long otherIncome=0, otherExpense=0, feeIncome=0;
+        long emergencyCount=0, emergencyPoints=0;
         try(Cursor c=db.getMembers("")) {
             while(c.moveToNext()) { members++; if(c.getInt(5)==1) active++; }
-        }        try(Cursor c=db.reportLoans(-1)) {
-            while(c.moveToNext()) { loans++; principal+=c.getLong(2); if("ACTIVE".equals(c.getString(5))) open++; }
+        }
+        try(Cursor c=db.reportLoans(-1)) {
+            while(c.moveToNext()) {
+                loans++;
+                long p=c.getLong(2);
+                principal+=p;
+                if("ACTIVE".equals(c.getString(5))) open++;
+                // This is the scheduled/assessed fee, not necessarily cash already received.
+                java.math.BigDecimal fee=java.math.BigDecimal.valueOf(p)
+                    .multiply(java.math.BigDecimal.valueOf(c.getDouble(6)))
+                    .divide(java.math.BigDecimal.valueOf(100),0,java.math.RoundingMode.HALF_UP);
+                feeIncome+=fee.longValue();
+            }
         }
         try(Cursor c=db.reportTransactions(-1)) {
             while(c.moveToNext()) {
                 long value=c.getLong(4);
                 boolean incoming="دریافت".equals(c.getString(2));
+                String category=c.getString(3);
                 if(incoming) received+=value; else paid+=value;
-                if("سهم عضویت ماهانه".equals(c.getString(3)) && incoming) deposits+=value;
-                if("پرداخت قسط تسهیلات".equals(c.getString(3)) && incoming) repayments+=value;
-                if("عودت مانده سهام عضویت".equals(c.getString(3)) && !incoming) withdrawals+=value;
+                if("سهم عضویت ماهانه".equals(category) && incoming) deposits+=value;
+                if("عودت مانده سهام عضویت".equals(category) && !incoming) withdrawals+=value;
+                if("پرداخت قسط تسهیلات".equals(category) && incoming) repayments+=value;
+                if("سایر موارد".equals(category)) {
+                    if(incoming) otherIncome+=value; else otherExpense+=value;
+                }
             }
         }
-        String unknown="ثبت نشده";
+        try(Cursor c=db.emergencyRecords()) {
+            while(c.moveToNext()) { emergencyCount++; emergencyPoints+=c.getLong(1); }
+        }
+        long remaining=Math.max(0,principal-repayments);
         String t=" تومان", line="───────────────\n";
-        String out="صندوق مهر و همبستگی قشم\n═══════════════\n"
-          +"موجودی صندوق: "+faNumber((received-paid-principal)/10)+t+"\nسرمایه صندوق: "+unknown+"\n\n"
-          +"سپرده‌ها: "+faNumber((deposits-withdrawals)/10)+t+"\n"+line
-          +"واریزها: "+faNumber(received/10)+t+"\nبرداشت‌ها: "+faNumber(paid/10)+t+"\n\n"
-          +"وام‌ها: "+faNumber(principal/10)+t+"\n"+line
-          +"وام‌های اقساطی: "+faNumber(loans)+" مورد\nوام‌های اضطراری: "+unknown+"\n\n"
-          +"اقساط دریافت‌شده: "+faNumber(repayments/10)+t+"\n\n"
-          +"مانده وام‌ها: "+unknown+"\n"+line
-          +"مانده وام‌های اقساطی: "+unknown+"\nمانده وام‌های اضطراری: "+unknown+"\n\n"
-          +"معوقه وام‌ها: "+unknown+"\n"+line
-          +"معوقه وام‌های اقساطی: "+unknown+"\nمعوقه وام‌های اضطراری: "+unknown+"\n\n"
-          +"درآمدها: "+unknown+"\n"+line+"کارمزدهای وام: "+unknown+"\nسایر درآمدها: "+unknown+"\n\n"
-          +"هزینه‌ها: "+unknown+"\n"+line+"\n"
-          +"تعداد کل اعضا: "+faNumber(members)+"\n"+line
-          +"اعضای کنونی: "+faNumber(active)+"\nاعضای انصرافی: "+faNumber(members-active)+"\n\n"
-          +"تعداد کل وام‌ها: "+faNumber(loans)+"\n"+line
-          +"وام‌های اقساطی: "+faNumber(loans)+"\nوام‌های اضطراری: "+unknown+"\n\n"
-          +"تعداد کل وام‌های تسویه‌نشده: "+faNumber(open)+"\n"+line
-          +"وام‌های تسویه‌نشده اقساطی: "+faNumber(open)+"\nوام‌های تسویه‌نشده اضطراری: "+unknown;
-        return out;
+        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\n═══════════════\n");
+        out.append("موجودی صندوق: ").append(faNumber((received-paid-principal)/10)).append(t).append("\n")
+           .append("سپرده خالص اعضا: ").append(faNumber((deposits-withdrawals)/10)).append(t).append("\n").append(line)
+           .append("کل دریافت‌ها: ").append(faNumber(received/10)).append(t).append("\n")
+           .append("کل پرداخت‌ها: ").append(faNumber(paid/10)).append(t).append("\n")
+           .append("واریز سهم عضویت: ").append(faNumber(deposits/10)).append(t).append("\n")
+           .append("عودت سپرده اعضا: ").append(faNumber(withdrawals/10)).append(t).append("\n\n")
+           .append("تسهیلات اقساطی: ").append(faNumber(loans)).append(" مورد | اصل: ").append(faNumber(principal/10)).append(t).append("\n")
+           .append("اقساط دریافت‌شده: ").append(faNumber(repayments/10)).append(t).append("\n")
+           .append("مانده اصل تسهیلات (پس از کسر اقساط ثبت‌شده): ").append(faNumber(remaining/10)).append(t).append("\n")
+           .append("تسهیلات اقساطی تسویه‌نشده بر اساس وضعیت ثبت‌شده: ").append(faNumber(open)).append(" مورد\n").append(line)
+           .append("انتقال امتیاز اضطراری: ").append(faNumber(emergencyCount)).append(" مورد\n")
+           .append("جمع امتیازهای منتقل‌شده: ").append(faNumber(emergencyPoints)).append(" امتیاز\n\n")
+           .append("کارمزد محاسبه‌شده تسهیلات: ").append(faNumber(feeIncome/10)).append(t).append("\n")
+           .append("سایر دریافت‌های ثبت‌شده: ").append(faNumber(otherIncome/10)).append(t).append("\n")
+           .append("سایر پرداخت‌های ثبت‌شده: ").append(faNumber(otherExpense/10)).append(t).append("\n").append(line)
+           .append("تعداد کل اعضا: ").append(faNumber(members)).append("\n")
+           .append("اعضای کنونی: ").append(faNumber(active)).append("\n")
+           .append("اعضای انصرافی: ").append(faNumber(members-active)).append("\n").append(line)
+           .append("جمع تسهیلات اقساطی ثبت‌شده: ").append(faNumber(loans)).append(" مورد\n")
+           .append("جمع انتقال‌های امتیاز اضطراری: ").append(faNumber(emergencyCount)).append(" مورد");
+        return out.toString();
     }
     private void smsFundSummary() {
         String out=fundSummary();
@@ -1605,22 +1628,24 @@ public class MainActivity extends Activity {
         body.addView(text("تعداد انتقال: "+faNumber(count)+" | جمع امتیاز: "+faNumber(total),17,navy,true));
     }
     private void addEmergency() {
-        base("ثبت وام اضطراری");
+        base("ثبت وام اضطراری / انتقال امتیاز");
         pendingDocument=null; pendingDocumentName=null;
-        body.addView(text("نام دریافت‌کننده را وارد کنید؛ ثبت برای گزارش است و تراکنش مالی ایجاد نمی‌کند.",15,ink,false));
-        EditText recipient=field("نام و نام خانوادگی دریافت‌کننده",InputType.TYPE_CLASS_TEXT);
+        body.addView(text("عضو دریافت‌کننده را از فهرست اعضای ثبت‌شده جستجو و انتخاب کنید. این بخش انتقال امتیاز را ثبت می‌کند و به‌تنهایی تراکنش نقدی یا وام اقساطی ایجاد نمی‌کند.",15,ink,false));
+        MemberSelection recipient=memberPicker();
         EditText points=field("مبلغ امتیاز منتقل‌شده",InputType.TYPE_CLASS_NUMBER);
         EditText date=field("تاریخ انتقال",InputType.TYPE_CLASS_TEXT);
         EditText note=field("یادداشت و توضیحات (اختیاری)",InputType.TYPE_CLASS_TEXT);
         documentLabel=text("درخواست وام اضطراری: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
         body.addView(button("پیوست درخواست وام اضطراری",this::chooseDocument));
         body.addView(button("ذخیره انتقال امتیاز",()->{
-            String name=recipient.getText().toString().trim();
+            long memberId=recipient.selectedId();
+            String name=recipient.input.getText().toString().trim();
             String day=toEnglishDigits(date.getText().toString().trim());
             long n=amount(points);
-            if(name.isEmpty() || n<=0 || !validDate(day)) { toast("نام، تعداد امتیاز و تاریخ را صحیح وارد کنید."); return; }
+            if(memberId<0) { toast("عضو را از فهرست پیشنهادها انتخاب کنید؛ تایپ نام به‌تنهایی کافی نیست."); return; }
+            if(n<=0 || !validDate(day)) { toast("تعداد امتیاز و تاریخ را صحیح وارد کنید."); return; }
             long id=db.addEmergency(name,n,day,note.getText().toString().trim());
-            if(pendingDocument!=null) try { db.saveDocument("emergency",id,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("ذخیره پیوست ناموفق بود."); }
+            if(pendingDocument!=null) try { db.saveDocument("emergency",id,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("انتقال ثبت شد ولی ذخیره پیوست ناموفق بود."); }
             toast("انتقال امتیاز ثبت شد."); showEmergency();
         }));
         body.addView(button("بازگشت به سوابق",this::showEmergency));
