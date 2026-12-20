@@ -223,7 +223,61 @@ public class MainActivity extends Activity {
     private EditText field(String hint, int type) {
         EditText e = new EditText(this); e.setHint(hint); e.setInputType(type);
         e.setSingleLine(true); e.setTextDirection(View.TEXT_DIRECTION_RTL);
-        body.addView(e); return e;
+        body.addView(e);
+        if (hint.contains("مبلغ") && type == InputType.TYPE_CLASS_NUMBER) formatAmount(e);
+        if (hint.contains("تاریخ")) datePicker(e);
+        return e;
+    }
+
+    private void formatAmount(EditText e) {
+        e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789۰۱۲۳۴۵۶۷۸۹,"));
+        e.addTextChangedListener(new TextWatcher() {
+            boolean busy;
+            public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
+            public void onTextChanged(CharSequence s,int st,int b,int c) {}
+            public void afterTextChanged(Editable v) {
+                if (busy) return;
+                String raw=toEnglishDigits(v.toString()).replace(",", "");
+                if (raw.isEmpty()) return;
+                try {
+                    String formatted=String.format(Locale.US,"%,d",Long.parseLong(raw));
+                    if (!formatted.equals(v.toString())) {
+                        busy=true; v.replace(0,v.length(),formatted); e.setSelection(v.length()); busy=false;
+                    }
+                } catch (NumberFormatException ignored) {}
+            }
+        });
+    }
+    private void setOptions(Spinner sp,String[] options) {
+        ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,options);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); sp.setAdapter(a);
+    }
+    private void datePicker(EditText e) {
+        e.setFocusable(false); e.setClickable(true);
+        e.setOnClickListener(v -> {
+            LinearLayout box=new LinearLayout(this);
+            box.setOrientation(LinearLayout.HORIZONTAL); box.setPadding(dp(16),dp(12),dp(16),dp(12));
+            String[] years=new String[151], months=new String[12], days=new String[31];
+            for(int i=0;i<years.length;i++) years[i]=String.valueOf(1350+i);
+            for(int i=0;i<12;i++) months[i]=String.format(Locale.US,"%02d",i+1);
+            for(int i=0;i<31;i++) days[i]=String.format(Locale.US,"%02d",i+1);
+            Spinner y=new Spinner(this), m=new Spinner(this), d=new Spinner(this);
+            setOptions(y,years); setOptions(m,months); setOptions(d,days);
+            int yy=1405, mm=1, dd=1;
+            String[] old=toEnglishDigits(e.getText().toString()).split("/");
+            try { if(old.length==3){yy=Integer.parseInt(old[0]);mm=Integer.parseInt(old[1]);dd=Integer.parseInt(old[2]);} } catch(Exception ignored){}
+            y.setSelection(Math.max(0,Math.min(150,yy-1350))); m.setSelection(Math.max(0,Math.min(11,mm-1))); d.setSelection(Math.max(0,Math.min(30,dd-1)));
+            box.addView(y,new LinearLayout.LayoutParams(0,-2,1)); box.addView(m,new LinearLayout.LayoutParams(0,-2,1)); box.addView(d,new LinearLayout.LayoutParams(0,-2,1));
+            new AlertDialog.Builder(this).setTitle("انتخاب تاریخ شمسی (سال / ماه / روز)").setView(box)
+                .setNegativeButton("انصراف",null).setPositiveButton("تأیید",(dialog,w)->{
+                    int year=1350+y.getSelectedItemPosition(), month=1+m.getSelectedItemPosition(), day=1+d.getSelectedItemPosition();
+                    int max=month<=6?31:month<=11?30:29;
+                    int[] leap={1,5,9,13,17,22,26,30};
+                    if(month==12) for(int x:leap) if((year-979)%33==x) max=30;
+                    if(day>max){toast("روز انتخاب‌شده برای این ماه معتبر نیست.");return;}
+                    e.setText(String.format(Locale.US,"%04d/%02d/%02d",year,month,day));
+                }).show();
+        });
     }
 
     private void showAddMember() {
@@ -344,7 +398,7 @@ public class MainActivity extends Activity {
 
     private long amount(EditText e) {
         try {
-            long n = Long.parseLong(toEnglishDigits(e.getText().toString().trim()));
+            long n = Long.parseLong(toEnglishDigits(e.getText().toString().trim()).replace(",", ""));
             return n > 0 ? n : 0;
         } catch (Exception ex) { return 0; }
     }
@@ -360,19 +414,16 @@ public class MainActivity extends Activity {
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
         EditText principal = field("مبلغ تسهیلات به تومان", InputType.TYPE_CLASS_NUMBER);
-        EditText count = field("تعداد اقساط", InputType.TYPE_CLASS_NUMBER);
-        EditText interval = field("فاصله اقساط به ماه", InputType.TYPE_CLASS_NUMBER);
+        body.addView(text("تعداد اقساط",14,ink,true));
+        Spinner count = new Spinner(this);
+        setOptions(count,new String[]{"12","18","24","30","36","40","48"}); body.addView(count);
         EditText date = field("تاریخ پرداخت تسهیلات (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
         body.addView(text("کارمزد این تسهیلات: " + getFee() + " درصد", 16, teal, true));
         body.addView(button("ثبت تسهیلات", () -> {
             long memberId = member.selectedId();
             long principalToman = amount(principal);
             long principalRial = tomanToRial(principalToman);
-            int installments, months;
-            try {
-                installments = Integer.parseInt(toEnglishDigits(count.getText().toString().trim()));
-                months = Integer.parseInt(toEnglishDigits(interval.getText().toString().trim()));
-            } catch (Exception ex) { toast("تعداد اقساط و فاصله آن را درست وارد کنید."); return; }
+            int installments = Integer.parseInt(count.getSelectedItem().toString()), months = 1;
             String paidAt = toEnglishDigits(date.getText().toString().trim());
             if (memberId < 0) { toast("ابتدا یک عضو را جستجو و انتخاب کنید."); return; }
             if (principalRial <= 0) { toast("مبلغ تسهیلات معتبر نیست."); return; }
