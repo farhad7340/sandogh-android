@@ -523,6 +523,9 @@ public class MainActivity extends Activity {
             android.widget.ImageView logo=new android.widget.ImageView(this);
             logo.setImageResource(logoId);
             logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            android.graphics.drawable.GradientDrawable logoMask=new android.graphics.drawable.GradientDrawable();
+            logoMask.setColor(Color.TRANSPARENT); logoMask.setCornerRadius(dp(13));
+            logo.setBackground(logoMask); logo.setClipToOutline(true);
             brand.addView(logo,new LinearLayout.LayoutParams(dp(58),dp(58)));
         }
         LinearLayout brandText=new LinearLayout(this);
@@ -530,14 +533,14 @@ public class MainActivity extends Activity {
         brandText.setGravity(Gravity.CENTER_VERTICAL);
         TextView brandTitle=text("صندوق من",23,Color.WHITE,true);
         brandTitle.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        TextView subtitle=text(fundName(),13,0xffa8e9f2,false);
+        TextView subtitle=text(fundName(),17,0xffa8e9f2,true);
         subtitle.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         brandText.addView(brandTitle);
         brandText.addView(subtitle);
         brand.addView(brandText,new LinearLayout.LayoutParams(0,-2,1));
         body.addView(brand);
 
-        TextView date=text("امروز : "+todayPersian().replace("|","مورخ").trim(),15,Color.WHITE,true);
+        TextView date=text("امروز : "+todayPersian().replace("|","مورخ").trim(),18,Color.WHITE,true);
         date.setGravity(Gravity.CENTER);
         date.setBackground(accentPill());
         LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-1,dp(40));
@@ -558,8 +561,14 @@ public class MainActivity extends Activity {
                 if(!incoming && "تسویه کامل حساب عضو".equals(category)) settlementPaid+=value;
             }
         }
+        long totalFeesReceived=0;
         try(Cursor c=db.reportLoans(-1)) {
-            while(c.moveToNext()) { principal+=c.getLong(2); loanCount++; }
+            while(c.moveToNext()) {
+                long loanPrincipal=c.getLong(2);
+                principal+=loanPrincipal;
+                loanCount++;
+                totalFeesReceived+=Math.round(loanPrincipal*c.getDouble(6)/100.0);
+            }
         }
         try(Cursor c=db.emergencyRecords()) {
             while(c.moveToNext()) { emergencyCount++; emergencyPaid+=c.getLong(1); }
@@ -571,7 +580,7 @@ public class MainActivity extends Activity {
         summary.setPadding(dp(16),dp(12),dp(16),dp(14));
         summary.setBackground(surfaceCard(0xff123b62,0xff071b35,25));
         summary.setElevation(dp(8));
-        TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",19,Color.WHITE,true);
+        TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",22,Color.WHITE,true);
         summaryTitle.setGravity(Gravity.CENTER);
         summary.addView(summaryTitle);
         View divider=new View(this);
@@ -614,7 +623,7 @@ public class MainActivity extends Activity {
         body.addView(metrics);
         metricPair(metrics,"کل اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
         metricPair(metrics,"جمع پرداختی‌ها",paid/10,"اقساط وصول‌شده",repayments/10);
-        metricPair(metrics,"مجموع پرداختی‌ها جهت تسویه اعضا",settlementPaid/10,"اقساط وصول‌نشده",Math.max(0,principal-repayments)/10);
+        metricPair(metrics,"مجموع کارمزدهای دریافت‌شده",totalFeesReceived/10,"اقساط وصول‌نشده",Math.max(0,principal-repayments)/10);
         metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"مجموع تسهیلات پرداختی",principal/10,false,true);
         metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,
             "مجموع وام‌های اضطراری پرداخت شده",emergencyPaid,false,true);
@@ -631,13 +640,13 @@ public class MainActivity extends Activity {
         services.setPadding(dp(4),dp(6),dp(4),dp(6));
         body.addView(services);
         homeGrid(new String[]{
-            "ثبت تراکنش","ثبت عضو جدید","اعضا",
-            "فهرست تسهیلات","ثبت تسهیلات","گردش تراکنش‌ها",
-            "ثبت وام اضطراری","گزارش‌گیری","تنظیمات"
-        },new int[]{2,1,0,3,4,5,8,7,6},new Runnable[]{
-            this::showTransaction,this::showMembers,this::showMembers,
-            this::showLoans,this::showLoan,this::showTransactions,
-            this::addEmergency,this::showReports,this::showSettings
+            "اعضا","ثبت عضو جدید","ثبت تراکنش",
+            "ثبت تسهیلات","فهرست تسهیلات","گردش تراکنش‌ها",
+            "ثبت وام اضطراری","تنظیمات","گزارش‌گیری"
+        },new int[]{0,1,2,4,3,5,8,6,7},new Runnable[]{
+            this::showMembers,this::showMembers,this::showTransaction,
+            this::showLoan,this::showLoans,this::showTransactions,
+            this::addEmergency,this::showSettings,this::showReports
         });
     }
 
