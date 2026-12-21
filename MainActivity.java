@@ -612,13 +612,13 @@ public class MainActivity extends Activity {
         metrics.setOrientation(LinearLayout.VERTICAL);
         metrics.setPadding(dp(1),0,dp(1),dp(4));
         body.addView(metrics);
-        metricPair(metrics,"جمع دریافت‌ها",received/10,"کل اندوخته اعضا",(deposits-withdrawals)/10);
-        metricPair(metrics,"اقساط وصول‌شده",repayments/10,"جمع پرداختی‌ها",paid/10);
-        metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,"تعداد کل تسهیلات پرداختی",loanCount,true,false);
-        metricPair(metrics,"اقساط وصول‌نشده",Math.max(0,principal-repayments)/10,
-            "مجموع پرداختی‌ها جهت تسویه اعضا",settlementPaid/10);
-        metricPair(metrics,"مجموع وام‌های اضطراری پرداخت‌شده",emergencyPaid,
-            "تعداد کل وام‌های اضطراری",emergencyCount,true,false);
+        metricPair(metrics,"کل اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافت‌ها",received/10);
+        metricPair(metrics,"جمع پرداختی‌ها",paid/10,"اقساط وصول‌شده",repayments/10);
+        metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"مجموع تسهیلات پرداختی",principal/10,false,true);
+        metricPair(metrics,"مجموع پرداختی‌ها جهت تسویه اعضا",settlementPaid/10,
+            "اقساط وصول‌نشده",Math.max(0,principal-repayments)/10);
+        metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,
+            "مجموع وام‌های اضطراری پرداخت‌شده",emergencyPaid,false,true);
 
         LinearLayout quick=new LinearLayout(this);
         quick.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
