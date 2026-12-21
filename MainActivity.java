@@ -537,26 +537,32 @@ public class MainActivity extends Activity {
         brand.addView(brandText,new LinearLayout.LayoutParams(0,-2,1));
         body.addView(brand);
 
-        TextView date=text("▦    "+todayPersianDate(),15,Color.WHITE,true);
+        TextView date=text("امروز : "+todayPersian().replace("|","مورخ").trim(),15,Color.WHITE,true);
         date.setGravity(Gravity.CENTER);
         date.setBackground(accentPill());
         LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-1,dp(40));
         dateParams.setMargins(dp(12),dp(10),dp(12),dp(12));
         body.addView(date,dateParams);
 
-        long deposits=0, withdrawals=0, principal=0, received=0, paid=0, repayments=0, loanCount=0;
+        long deposits=0, withdrawals=0, principal=0, received=0, paid=0, repayments=0;
+        long loanCount=0, settlementPaid=0, emergencyCount=0, emergencyPaid=0;
         try(Cursor c=db.reportTransactions(-1)) {
             while(c.moveToNext()) {
                 long value=c.getLong(4);
                 boolean incoming="دریافت".equals(c.getString(2));
+                String category=c.getString(3);
                 if(incoming) received+=value; else paid+=value;
-                if(incoming && "سهم عضویت ماهانه".equals(c.getString(3))) deposits+=value;
-                if(!incoming && "عودت مانده سهام عضویت".equals(c.getString(3))) withdrawals+=value;
-                if(incoming && "پرداخت قسط تسهیلات".equals(c.getString(3))) repayments+=value;
+                if(incoming && "سهم عضویت ماهانه".equals(category)) deposits+=value;
+                if(!incoming && "عودت مانده سهام عضویت".equals(category)) withdrawals+=value;
+                if(incoming && "پرداخت قسط تسهیلات".equals(category)) repayments+=value;
+                if(!incoming && "تسویه کامل حساب عضو".equals(category)) settlementPaid+=value;
             }
         }
         try(Cursor c=db.reportLoans(-1)) {
             while(c.moveToNext()) { principal+=c.getLong(2); loanCount++; }
+        }
+        try(Cursor c=db.emergencyRecords()) {
+            while(c.moveToNext()) { emergencyCount++; emergencyPaid+=c.getLong(1); }
         }
         long balanceToman=(received-paid-principal)/10;
 
@@ -606,36 +612,33 @@ public class MainActivity extends Activity {
         metrics.setOrientation(LinearLayout.VERTICAL);
         metrics.setPadding(dp(1),0,dp(1),dp(4));
         body.addView(metrics);
-        metricPair(metrics,"مانده خالص اندوخته اعضا",(deposits-withdrawals)/10,
-            "کل دریافت‌های صندوق",received/10);
-        metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,
-            "کل پرداخت‌های صندوق",paid/10);
-        metricPair(metrics,"اقساط وصول‌شده",repayments/10,
-            "تعداد تسهیلات پرداختی",loanCount,true,false);
+        metricPair(metrics,"جمع دریافت‌ها",received/10,"کل اندوخته اعضا",(deposits-withdrawals)/10);
+        metricPair(metrics,"اقساط وصول‌شده",repayments/10,"جمع پرداختی‌ها",paid/10);
+        metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,"تعداد کل تسهیلات پرداختی",loanCount,true,false);
+        metricPair(metrics,"اقساط وصول‌نشده",Math.max(0,principal-repayments)/10,
+            "مجموع پرداختی‌ها جهت تسویه اعضا",settlementPaid/10);
+        metricPair(metrics,"مجموع وام‌های اضطراری پرداخت‌شده",emergencyPaid,
+            "تعداد کل وام‌های اضطراری",emergencyCount,true,false);
 
         LinearLayout quick=new LinearLayout(this);
         quick.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        quick.setPadding(0,dp(2),0,dp(8));
+        quick.setPadding(dp(1),0,dp(1),dp(4));
         body.addView(quick);
-        dashboardStat(quick,"اعضای فعال",faDigits(db.getMemberCount())+" نفر",this::showMembers);
-        dashboardStat(quick,"تسهیلات فعال",faDigits(db.getActiveLoanCount())+" فقره",this::showLoans);
+        dashboardStat(quick,"اعضای فعال",faDigits(db.getMemberCount()),this::showMembers);
+        dashboardStat(quick,"تسهیلات فعال",faDigits(db.getActiveLoanCount()),this::showLoans);
 
         TextView services=text("خدمات صندوق",19,Color.WHITE,true);
         services.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         services.setPadding(dp(4),dp(6),dp(4),dp(6));
         body.addView(services);
         homeGrid(new String[]{
-            "اعضا","ثبت عضو جدید","ثبت تراکنش",
-            "تسهیلات","گزارش‌گیری","تنظیمات",
-            "سپرده‌ها","محاسبات","موجودی صندوق",
-            "درباره ما","راهنما","خروج"
-        },
-        new String[]{"♟","＋","⇄","٪","▤","⚙","▣","▦","↗","i","؟","⇥"},
-        new Runnable[]{
-            this::showMembers,this::showMembers,this::showTransactions,
-            this::showLoans,this::showReports,this::showSettings,
-            this::showSavings,this::showCalculator,this::showReports,
-            this::showAbout,this::showHelp,this::confirmExit
+            "ثبت تراکنش","ثبت عضو جدید","اعضا",
+            "فهرست تسهیلات","ثبت تسهیلات","گردش تراکنش‌ها",
+            "ثبت وام اضطراری","گزارش‌گیری","تنظیمات"
+        },new int[]{2,1,0,3,4,5,8,7,6},new Runnable[]{
+            this::showTransaction,this::showMembers,this::showMembers,
+            this::showLoans,this::showLoan,this::showTransactions,
+            this::showEmergency,this::showReports,this::showSettings
         });
     }
 
@@ -740,7 +743,7 @@ public class MainActivity extends Activity {
             c.restore();
         }
     }
-    private void homeGrid(String[] labels,String[] symbols,Runnable[] actions) {
+    private void homeGrid(String[] labels,int[] iconKinds,Runnable[] actions) {
         LinearLayout row=null;
         for(int i=0;i<((labels.length+2)/3)*3;i++) {
             if(i%3==0) {
@@ -758,7 +761,7 @@ public class MainActivity extends Activity {
             if(i<labels.length) {
                 tile.setBackground(surfaceCard(0xff123b60,0xff071a32,20));
                 tile.setElevation(dp(5));
-                View icon=new DashboardIcon(i);
+                View icon=new DashboardIcon(iconKinds[i]);
                 icon.setBackground(gradient(0xff12c9d0,0xff087b9c,30));
                 LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(48),dp(48));
                 tile.addView(icon,iconParams);
@@ -795,14 +798,21 @@ public class MainActivity extends Activity {
     private void dashboardStat(LinearLayout parent,String label,String value,Runnable action) {
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(surfaceCard(0xff173b59,0xff0a2038,22));
-        tile.setPadding(dp(12),dp(12),dp(12),dp(12));
-        tile.setElevation(dp(2));
-        TextView sl=text(label,14,0xff173953,true); sl.setGravity(Gravity.CENTER); tile.addView(sl);
-        TextView sv=text(value,30,0xff00798a,true); sv.setGravity(Gravity.CENTER); tile.addView(sv);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(5),dp(7),dp(5),dp(7));
+        tile.setBackground(surfaceCard(0xff123b60,0xff071b33,19));
+        tile.setElevation(dp(5));
+        TextView sl=text(label,13,0xffe8fbff,true);
+        sl.setGravity(Gravity.CENTER);
+        sl.setMinHeight(dp(36));
+        tile.addView(sl,new LinearLayout.LayoutParams(-1,-2));
+        TextView sv=text(value,19,0xff24d9e1,true);
+        sv.setGravity(Gravity.CENTER);
+        tile.addView(sv,new LinearLayout.LayoutParams(-1,dp(40)));
         tile.setOnClickListener(v->action.run());
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
-        lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(86),1);
+        lp.setMargins(dp(4),dp(4),dp(4),dp(4));
+        parent.addView(tile,lp);
     }
 
     private void showSavings() {
