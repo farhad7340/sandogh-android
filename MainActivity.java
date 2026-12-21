@@ -1007,7 +1007,7 @@ public class MainActivity extends Activity {
     private Runnable homeAction(String label) {
         switch(label) {
             case "اعضا": return this::showMembers;
-            case "ثبت عضو جدید": return this::showMembers;
+            case "ثبت عضو جدید": return this::showAddMember;
             case "ثبت تراکنش": return this::showTransaction;
             case "ثبت تسهیلات": return this::showLoan;
             case "فهرست تسهیلات": return this::showLoans;
@@ -1031,7 +1031,7 @@ public class MainActivity extends Activity {
         for(String item:order) if(!hidden.contains(item)) visible.add(item);
         String[] labels=visible.toArray(new String[0]);
         int[] icons=new int[labels.length]; Runnable[] actions=new Runnable[labels.length];
-        for(int i=0;i<labels.length;i++){ icons[i]=i%9; actions[i]=homeAction(labels[i]); }
+        for(int i=0;i<labels.length;i++){ icons[i]=java.util.Arrays.asList(HOME_TAB_DEFAULTS).indexOf(labels[i]); actions[i]=homeAction(labels[i]); }
         homeGrid(labels,icons,actions);
     }
     private void manageHomeTabs() {
