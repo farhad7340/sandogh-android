@@ -507,38 +507,41 @@ public class MainActivity extends Activity {
 
     private void showDashboard() {
         base("صفحه اصلی صندوق");
+        // Full dashboard canvas: the old generic app bar is replaced by a purpose-built header.
+        root.getChildAt(0).setVisibility(View.GONE);
         body.setBackground(new DashboardWaves());
-        root.getChildAt(0).setBackground(gradient(navy,accentDark,0));
-        body.setPadding(dp(12),dp(10),dp(12),dp(20));
+        body.setPadding(dp(14),dp(12),dp(14),dp(24));
 
         LinearLayout brand=new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-        brand.setGravity(Gravity.CENTER);
-        brand.setPadding(dp(12),dp(14),dp(12),dp(14));
-        brand.setBackground(surfaceCard(0xff244d70,0xff10263f,28));
-        brand.setElevation(dp(3));
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        brand.setPadding(dp(14),dp(8),dp(14),dp(8));
+        brand.setBackground(gradient(0xff102d4b,0xff071a31,22));
+        brand.setElevation(dp(5));
         int logoId=getResources().getIdentifier("fund_logo","drawable",getPackageName());
         if(logoId!=0) {
             android.widget.ImageView logo=new android.widget.ImageView(this);
             logo.setImageResource(logoId);
             logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-            brand.addView(logo,new LinearLayout.LayoutParams(dp(82),dp(72)));
+            brand.addView(logo,new LinearLayout.LayoutParams(dp(58),dp(58)));
         }
-        TextView brandTitle=text("صندوق من",22,Color.WHITE,true);
-        brandTitle.setGravity(Gravity.CENTER);
-        brand.addView(brandTitle);
-        TextView subtitle=text(fundName(),13,0xffd8f8f6,false);
-        subtitle.setGravity(Gravity.CENTER);
-        brand.addView(subtitle);
-        LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-1,-2);
-        brandParams.setMargins(dp(18),0,dp(18),0);
-        body.addView(brand,brandParams);
+        LinearLayout brandText=new LinearLayout(this);
+        brandText.setOrientation(LinearLayout.VERTICAL);
+        brandText.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brandTitle=text("صندوق من",23,Color.WHITE,true);
+        brandTitle.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        TextView subtitle=text(fundName(),13,0xffa8e9f2,false);
+        subtitle.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        brandText.addView(brandTitle);
+        brandText.addView(subtitle);
+        brand.addView(brandText,new LinearLayout.LayoutParams(0,-2,1));
+        body.addView(brand);
 
-        TextView date=text("امروز  |  "+todayPersianDate(),15,Color.WHITE,true);
+        TextView date=text("▦    "+todayPersianDate(),15,Color.WHITE,true);
         date.setGravity(Gravity.CENTER);
-        date.setBackground(panel(mid,30));
-        LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-1,-2);
-        dateParams.setMargins(dp(12),dp(9),dp(12),dp(9));
+        date.setBackground(accentPill());
+        LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-1,dp(40));
+        dateParams.setMargins(dp(12),dp(10),dp(12),dp(12));
         body.addView(date,dateParams);
 
         long deposits=0, withdrawals=0, principal=0, received=0, paid=0, repayments=0, loanCount=0;
@@ -559,69 +562,85 @@ public class MainActivity extends Activity {
 
         LinearLayout summary=new LinearLayout(this);
         summary.setOrientation(LinearLayout.VERTICAL);
-        summary.setPadding(dp(12),dp(10),dp(12),dp(12));
-        summary.setBackground(surfaceCard(0xff244e70,0xff10263f,26));
-        summary.setElevation(dp(4));
+        summary.setPadding(dp(16),dp(12),dp(16),dp(14));
+        summary.setBackground(surfaceCard(0xff123b62,0xff071b35,25));
+        summary.setElevation(dp(8));
         TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",19,Color.WHITE,true);
         summaryTitle.setGravity(Gravity.CENTER);
         summary.addView(summaryTitle);
+        View divider=new View(this);
+        divider.setBackgroundColor(0xff2b9bb5);
+        LinearLayout.LayoutParams divParams=new LinearLayout.LayoutParams(-1,dp(1));
+        divParams.setMargins(dp(10),dp(5),dp(10),dp(8));
+        summary.addView(divider,divParams);
         LinearLayout balanceRow=new LinearLayout(this);
         balanceRow.setGravity(Gravity.CENTER_VERTICAL);
         balanceRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        TextView balanceLabel=text("مانده فعلی صندوق",15,0xffe4ffff,true);
-        TextView balanceValue=text(faNumber(balanceToman)+" تومان",25,Color.WHITE,true);
-        balanceValue.setGravity(Gravity.CENTER);
-        balanceValue.setBackground(gradient(blend(navy,teal,0.65f),teal,16));
-        balanceValue.setPadding(dp(5),dp(8),dp(5),dp(8));
-        if(android.os.Build.VERSION.SDK_INT>=26)
-            balanceValue.setAutoSizeTextTypeUniformWithConfiguration(15,25,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         LinearLayout balanceText=new LinearLayout(this);
         balanceText.setOrientation(LinearLayout.VERTICAL);
         balanceText.setGravity(Gravity.CENTER);
+        TextView balanceLabel=text("مانده فعلی صندوق",15,0xffc7f7ff,true);
+        balanceLabel.setGravity(Gravity.CENTER);
+        TextView balanceValue=text(faNumber(balanceToman)+" تومان",25,Color.WHITE,true);
+        balanceValue.setGravity(Gravity.CENTER);
+        balanceValue.setBackground(gradient(0xff08a9b8,0xff075f8c,18));
+        balanceValue.setPadding(dp(8),dp(9),dp(8),dp(9));
+        if(android.os.Build.VERSION.SDK_INT>=26)
+            balanceValue.setAutoSizeTextTypeUniformWithConfiguration(14,25,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         balanceText.addView(balanceLabel);
-        balanceText.addView(balanceValue,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams valueParams=new LinearLayout.LayoutParams(-1,-2);
+        valueParams.setMargins(0,dp(4),0,0);
+        balanceText.addView(balanceValue,valueParams);
         balanceRow.addView(balanceText,new LinearLayout.LayoutParams(0,-2,1));
-        balanceRow.addView(new DashboardIcon(12),new LinearLayout.LayoutParams(dp(64),dp(64)));
+        View coin=new DashboardIcon(12);
+        coin.setBackground(gradient(0xff164f78,0xff092b4c,40));
+        LinearLayout.LayoutParams coinParams=new LinearLayout.LayoutParams(dp(66),dp(66));
+        coinParams.setMargins(dp(8),0,dp(8),0);
+        balanceRow.addView(coin,coinParams);
         summary.addView(balanceRow);
         LinearLayout.LayoutParams summaryParams=new LinearLayout.LayoutParams(-1,-2);
-        summaryParams.setMargins(dp(8),0,dp(8),dp(8));
+        summaryParams.setMargins(dp(2),0,dp(2),dp(12));
         body.addView(summary,summaryParams);
 
         LinearLayout metrics=new LinearLayout(this);
         metrics.setOrientation(LinearLayout.VERTICAL);
-        metrics.setPadding(dp(8),dp(4),dp(8),dp(4));
+        metrics.setPadding(dp(1),0,dp(1),dp(4));
         body.addView(metrics);
         metricPair(metrics,"مانده خالص اندوخته اعضا",(deposits-withdrawals)/10,
             "کل دریافت‌های صندوق",received/10);
-        metricPair(metrics,"کل پرداخت‌های صندوق",paid/10,
-            "اقساط وصول‌شده",repayments/10);
         metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,
-            "تعداد کل تسهیلات پرداختی",loanCount,true,false);
+            "کل پرداخت‌های صندوق",paid/10);
+        metricPair(metrics,"اقساط وصول‌شده",repayments/10,
+            "تعداد تسهیلات پرداختی",loanCount,true,false);
+
+        LinearLayout quick=new LinearLayout(this);
+        quick.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        quick.setPadding(0,dp(2),0,dp(8));
+        body.addView(quick);
+        dashboardStat(quick,"اعضای فعال",faDigits(db.getMemberCount())+" نفر",this::showMembers);
+        dashboardStat(quick,"تسهیلات فعال",faDigits(db.getActiveLoanCount())+" فقره",this::showLoans);
 
         TextView services=text("خدمات صندوق",19,Color.WHITE,true);
-        services.setGravity(Gravity.RIGHT);
+        services.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        services.setPadding(dp(4),dp(6),dp(4),dp(6));
         body.addView(services);
         homeGrid(new String[]{
-            "اعضای فعال\n("+faDigits(db.getMemberCount())+" نفر)",
-            "تسهیلات فعال\n("+faDigits(db.getActiveLoanCount())+" فقره)",
-            "موجودی صندوق\n("+faNumber(balanceToman)+")",
-            "سپرده‌ها","گزارش‌گیری","اعضا",
-            "تراکنش‌ها","محاسبات","تنظیمات",
+            "اعضا","ثبت عضو جدید","ثبت تراکنش",
+            "تسهیلات","گزارش‌گیری","تنظیمات",
+            "سپرده‌ها","محاسبات","موجودی صندوق",
             "درباره ما","راهنما","خروج"
         },
-        new String[]{"♟","٪","↗","▣","▤","♟","⇄","▦","⚙","i","؟","⇥"},
+        new String[]{"♟","＋","⇄","٪","▤","⚙","▣","▦","↗","i","؟","⇥"},
         new Runnable[]{
-            this::showMembers,this::showLoans,this::showReports,
-            this::showSavings,this::showReports,this::showMembers,
-            this::showTransactions,this::showCalculator,this::showSettings,
+            this::showMembers,this::showMembers,this::showTransactions,
+            this::showLoans,this::showReports,this::showSettings,
+            this::showSavings,this::showCalculator,this::showReports,
             this::showAbout,this::showHelp,this::confirmExit
         });
     }
 
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
-    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean money) {
-        metricPair(parent,a,av,b,bv,money,money);
-    }
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean money) { metricPair(parent,a,av,b,bv,money,money); }
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean moneyA,boolean moneyB) {
         LinearLayout row=new LinearLayout(this);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -631,13 +650,20 @@ public class MainActivity extends Activity {
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(2),dp(3),dp(2),dp(3));
-            tile.setBackground(surfaceCard(0xff173b59,0xff0b2139,20));
+            tile.setPadding(dp(5),dp(7),dp(5),dp(7));
+            tile.setBackground(surfaceCard(0xff123b60,0xff071b33,19));
             tile.setElevation(dp(5));
-            TextView ml=text(labels[i],14,0xffe4fbff,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
-            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,0xff42e2df,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(90),1);
-            lp.setMargins(dp(5),dp(3),dp(5),dp(3)); row.addView(tile,lp);
+            TextView ml=text(labels[i],13,0xffe8fbff,true);
+            ml.setGravity(Gravity.CENTER);
+            ml.setMinHeight(dp(36));
+            if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),19,0xff24d9e1,true);
+            mv.setGravity(Gravity.CENTER);
+            tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(40)));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(86),1);
+            lp.setMargins(dp(4),dp(4),dp(4),dp(4));
+            row.addView(tile,lp);
         }
     }
 
@@ -721,30 +747,33 @@ public class MainActivity extends Activity {
                 row=new LinearLayout(this);
                 row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
                 LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);
-                rowParams.setMargins(dp(12),0,dp(12),0);
+                rowParams.setMargins(dp(1),0,dp(1),0);
                 body.addView(row,rowParams);
             }
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(2),dp(4),dp(2),dp(4));
-            tile.setMinimumHeight(dp(78));
+            tile.setPadding(dp(3),dp(7),dp(3),dp(7));
+            tile.setMinimumHeight(dp(94));
             if(i<labels.length) {
-                tile.setBackground(surfaceCard(0xff173b59,0xff0a2038,22));
-                tile.setElevation(dp(6));
-                int[] colors={mid,teal,accentDark,mid,teal,accentDark};
+                tile.setBackground(surfaceCard(0xff123b60,0xff071a32,20));
+                tile.setElevation(dp(5));
                 View icon=new DashboardIcon(i);
-                icon.setBackground(accentPill());
-                tile.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));
-                TextView name=text(labels[i],12,0xffe9ffff,true);
+                icon.setBackground(gradient(0xff12c9d0,0xff087b9c,30));
+                LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(48),dp(48));
+                tile.addView(icon,iconParams);
+                TextView name=text(labels[i],12,0xfff1fdff,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
                 tile.addView(name);
                 Runnable action=actions[i];
                 tile.setOnClickListener(v->action.run());
+                android.content.res.ColorStateList ripple=android.content.res.ColorStateList.valueOf(0x5546e9f2);
+                tile.setForeground(new android.graphics.drawable.RippleDrawable(ripple,null,null));
             } else { tile.setVisibility(View.INVISIBLE); }
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
-            lp.setMargins(dp(2),dp(3),dp(2),dp(3)); row.addView(tile,lp);
+            lp.setMargins(dp(4),dp(4),dp(4),dp(4));
+            row.addView(tile,lp);
         }
     }
 
