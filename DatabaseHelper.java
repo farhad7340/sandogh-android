@@ -279,4 +279,39 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             return ok;
         } finally { d.endTransaction(); }
     }
+
+    // Repayments are allocated by member, not by loan. Do not silently reallocate them.
+    private boolean hasLoanPayments(SQLiteDatabase d,long member) {
+        try(Cursor c=d.rawQuery("SELECT 1 FROM transactions WHERE member_id=? AND kind=? AND category=? LIMIT 1",
+                new String[]{String.valueOf(member),"دریافت","پرداخت قسط تسهیلات"})) {
+            return c.moveToFirst();
+        }
+    }
+    public boolean changeLoan(long id,long principal,int count,String date,boolean delete) {
+        if(!delete && (principal<=0 || count<1 || count>1200 || !validDateShape(date))) return false;
+        SQLiteDatabase d=getWritableDatabase();
+        d.beginTransaction();
+        try {
+            long member;
+            try(Cursor c=d.rawQuery("SELECT member_id FROM loans WHERE id=?",new String[]{String.valueOf(id)})) {
+                if(!c.moveToFirst()) return false;
+                member=c.getLong(0);
+            }
+            if(hasLoanPayments(d,member)) return false;
+            String[] args={String.valueOf(id)};
+            boolean ok;
+            if(delete) {
+                d.delete("documents","type=? AND record_id=?",new String[]{"loan",String.valueOf(id)});
+                ok=d.delete("loans","id=?",args)==1;
+            } else {
+                ContentValues v=new ContentValues();
+                v.put("principal_rial",principal); v.put("installment_count",count);
+                v.put("paid_at",date); v.put("updated_at",now());
+                ok=d.update("loans",v,"id=?",args)==1;
+            }
+            if(ok) d.setTransactionSuccessful();
+            return ok;
+        } catch(android.database.sqlite.SQLiteException e) { return false; }
+        finally { d.endTransaction(); }
+    }
 }
