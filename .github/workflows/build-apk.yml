@@ -64,6 +64,7 @@ jobs:
           mkdir -p "$DEST"
           cp MainActivity.java "$DEST/MainActivity.java"
           cp DatabaseHelper.java "$DEST/DatabaseHelper.java"
+          cp ReminderReceiver.java "$DEST/ReminderReceiver.java"
           mkdir -p "$PROJECT_DIR/app/src/main/res/drawable-nodpi"
           cp logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/fund_logo.jpg"
           cp logo.jpg "$PROJECT_DIR/app/src/main/res/drawable-nodpi/ic_launcher.jpg"
@@ -74,7 +75,7 @@ jobs:
           tree=ET.parse(p)
           root=tree.getroot()
           ns="{http://schemas.android.com/apk/res/android}"
-          for perm in ("android.permission.USE_BIOMETRIC","android.permission.USE_FINGERPRINT"):
+          for perm in ("android.permission.USE_BIOMETRIC","android.permission.USE_FINGERPRINT","android.permission.POST_NOTIFICATIONS","android.permission.RECEIVE_BOOT_COMPLETED"):
               if not any(x.get(ns+"name")==perm for x in root.findall("uses-permission")):
                   ET.SubElement(root,"uses-permission",{ns+"name":perm})
           app=root.find("application")
