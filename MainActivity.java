@@ -70,9 +70,8 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this, fundFile());
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
-        if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showDashboard(); }
-        else if (prefs.contains("pin_hash")) lockScreen(false);
-        else lockScreen(true);
+        if (!fundRegistry().getBoolean("initial_name_set",false)) { showInitialFundName(); return; }
+        continueStartup();
     }
 
     private boolean unlocked = false;
@@ -639,15 +638,7 @@ public class MainActivity extends Activity {
         services.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         services.setPadding(dp(4),dp(6),dp(4),dp(6));
         body.addView(services);
-        homeGrid(new String[]{
-            "اعضا","ثبت عضو جدید","ثبت تراکنش",
-            "ثبت تسهیلات","فهرست تسهیلات","گردش تراکنش‌ها",
-            "ثبت وام اضطراری","تنظیمات","گزارش‌گیری"
-        },new int[]{0,1,2,4,3,5,8,6,7},new Runnable[]{
-            this::showMembers,this::showMembers,this::showTransaction,
-            this::showLoan,this::showLoans,this::showTransactions,
-            this::addEmergency,this::showSettings,this::showReports
-        });
+        buildConfiguredHomeGrid();
     }
 
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
@@ -937,6 +928,8 @@ public class MainActivity extends Activity {
 
     private void showSettings() {
         base("تنظیمات");
+        body.addView(button("تغییر نام صندوق («"+fundName()+"»)",this::renameActiveFund));
+        body.addView(button("مدیریت ترتیب و نمایش تب‌های صفحه اصلی",this::manageHomeTabs));
         body.addView(button("پشتیبان‌گیری و بازیابی",this::showBackup));
         body.addView(button(prefs.getBoolean("pin_disabled",false) ? "فعال کردن رمز ورود" : "غیرفعال کردن رمز ورود", () -> {
             if(prefs.getBoolean("pin_disabled",false)) {
@@ -970,6 +963,117 @@ public class MainActivity extends Activity {
             prefs.edit().putInt("loan_fee", sp.getSelectedItemPosition()).apply();
             toast("تنظیم کارمزد ذخیره شد."); showDashboard();
         }));
+    }
+
+    private void continueStartup() {
+        if (prefs.getBoolean("pin_disabled", false)) { unlocked=true; showDashboard(); }
+        else if (prefs.contains("pin_hash")) lockScreen(false);
+        else lockScreen(true);
+    }
+    private void showInitialFundName() {
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(24),dp(24),dp(24),dp(24));
+        box.setBackgroundColor(pale);
+        TextView title=text("به صندوق خودتان خوش آمدید",24,navy,true);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+        TextView hint=text("برای شروع، نام دلخواه صندوق را وارد کنید.",15,ink,false);
+        hint.setGravity(Gravity.CENTER);
+        box.addView(hint);
+        EditText name=new EditText(this);
+        name.setSingleLine(true); name.setHint("مثلاً صندوق مهر و همبستگی قشم");
+        name.setTextDirection(View.TEXT_DIRECTION_RTL);
+        box.addView(name);
+        box.addView(button("ثبت نام صندوق و ادامه",()->{
+            String value=normalizedFund(name.getText().toString());
+            if(value.isEmpty()){toast("لطفاً نام صندوق را وارد کنید.");return;}
+            fundRegistry().edit().putString("name_"+fundFile(),value).putBoolean("initial_name_set",true).commit();
+            continueStartup();
+        }));
+        setContentView(box);
+    }
+    private static final String[] HOME_TAB_DEFAULTS={
+        "اعضا","ثبت عضو جدید","ثبت تراکنش","ثبت تسهیلات","فهرست تسهیلات",
+        "گردش تراکنش‌ها","ثبت وام اضطراری","تنظیمات","گزارش‌گیری"
+    };
+    private Runnable homeAction(String label) {
+        switch(label) {
+            case "اعضا": return this::showMembers;
+            case "ثبت عضو جدید": return this::showMembers;
+            case "ثبت تراکنش": return this::showTransaction;
+            case "ثبت تسهیلات": return this::showLoan;
+            case "فهرست تسهیلات": return this::showLoans;
+            case "گردش تراکنش‌ها": return this::showTransactions;
+            case "ثبت وام اضطراری": return this::addEmergency;
+            case "تنظیمات": return this::showSettings;
+            case "گزارش‌گیری": return this::showReports;
+            default: return ()->toast("این بخش در دسترس نیست.");
+        }
+    }
+    private void buildConfiguredHomeGrid() {
+        java.util.ArrayList<String> order=new java.util.ArrayList<>();
+        String saved=prefs.getString("home_tab_order","");
+        if(saved.isEmpty()) order.addAll(java.util.Arrays.asList(HOME_TAB_DEFAULTS));
+        else {
+            for(String item:saved.split("\\|")) if(!item.trim().isEmpty() && java.util.Arrays.asList(HOME_TAB_DEFAULTS).contains(item)) order.add(item);
+            for(String item:HOME_TAB_DEFAULTS) if(!order.contains(item)) order.add(item);
+        }
+        java.util.HashSet<String> hidden=new java.util.HashSet<>(prefs.getStringSet("home_tab_hidden",new java.util.HashSet<String>()));
+        java.util.ArrayList<String> visible=new java.util.ArrayList<>();
+        for(String item:order) if(!hidden.contains(item)) visible.add(item);
+        String[] labels=visible.toArray(new String[0]);
+        int[] icons=new int[labels.length]; Runnable[] actions=new Runnable[labels.length];
+        for(int i=0;i<labels.length;i++){ icons[i]=i%9; actions[i]=homeAction(labels[i]); }
+        homeGrid(labels,icons,actions);
+    }
+    private void manageHomeTabs() {
+        java.util.ArrayList<String> order=new java.util.ArrayList<>();
+        String saved=prefs.getString("home_tab_order","");
+        if(saved.isEmpty()) order.addAll(java.util.Arrays.asList(HOME_TAB_DEFAULTS));
+        else {
+            for(String item:saved.split("\\|")) if(!item.trim().isEmpty() && java.util.Arrays.asList(HOME_TAB_DEFAULTS).contains(item)) order.add(item);
+            for(String item:HOME_TAB_DEFAULTS) if(!order.contains(item)) order.add(item);
+        }
+        java.util.HashSet<String> hidden=new java.util.HashSet<>(prefs.getStringSet("home_tab_hidden",new java.util.HashSet<String>()));
+        LinearLayout panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+        TextView info=text("برای تغییر ترتیب از فلش‌ها استفاده کنید و برای نمایش یا مخفی‌سازی، تیک هر تب را تغییر دهید.",14,ink,false);
+        panel.addView(info);
+        Runnable[] refresh={null};
+        refresh[0]=()->{
+            panel.removeViews(1,panel.getChildCount()-1);
+            for(int i=0;i<order.size();i++){
+                final String label=order.get(i); final int index=i;
+                LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                android.widget.CheckBox check=new android.widget.CheckBox(this); check.setText(label); check.setTextColor(ink); check.setChecked(!hidden.contains(label));
+                check.setOnCheckedChangeListener((b,on)->{if(on)hidden.remove(label);else hidden.add(label);});
+                row.addView(check,new LinearLayout.LayoutParams(0,-2,1));
+                Button up=button("↑",()->{if(index>0){java.util.Collections.swap(order,index,index-1);refresh[0].run();}});
+                Button down=button("↓",()->{if(index<order.size()-1){java.util.Collections.swap(order,index,index+1);refresh[0].run();}});
+                row.addView(up); row.addView(down); panel.addView(row);
+            }
+        };
+        refresh[0].run();
+        new AlertDialog.Builder(this).setTitle("مدیریت تب‌های صفحه اصلی").setView(panel)
+            .setNeutralButton("بازنشانی", (d,w)->{prefs.edit().remove("home_tab_order").remove("home_tab_hidden").apply();showSettings();})
+            .setNegativeButton("انصراف",null)
+            .setPositiveButton("ذخیره",(d,w)->{
+                StringBuilder b=new StringBuilder(); for(String item:order){if(b.length()>0)b.append("|");b.append(item);}
+                prefs.edit().putString("home_tab_order",b.toString()).putStringSet("home_tab_hidden",new java.util.HashSet<>(hidden)).apply();
+                toast("چیدمان تب‌ها ذخیره شد.");showDashboard();
+            }).show();
+    }
+    private void renameActiveFund() {
+        EditText name=new EditText(this); name.setSingleLine(true); name.setText(fundName()); name.setSelection(name.length());
+        name.setTextDirection(View.TEXT_DIRECTION_RTL);
+        new AlertDialog.Builder(this).setTitle("تغییر نام صندوق").setView(name)
+            .setNegativeButton("انصراف",null).setPositiveButton("ذخیره",(d,w)->{
+                String value=normalizedFund(name.getText().toString());
+                if(value.isEmpty()){toast("نام صندوق نمی‌تواند خالی باشد.");return;}
+                fundRegistry().edit().putString("name_"+fundFile(),value).commit();
+                toast("نام صندوق تغییر کرد.");showSettings();
+            }).show();
     }
 
     private void showMembers() {
