@@ -1,0 +1,35 @@
+name: Inspect trusted APK identities
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install build tools
+        run: sdkmanager "build-tools;35.0.0"
+      - name: Download and inspect historical APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p /tmp/apks
+          for version in 74 124 126 134 150 159 160; do
+            url="https://github.com/farhad7340/sandogh-android/releases/download/apk-build-${version}/sandogh-debug.apk"
+            if curl -fsSL --retry 3 "$url" -o "/tmp/apks/${version}.apk"; then
+              echo "===== RELEASE ${version} ====="
+              "$BT/aapt" dump badging "/tmp/apks/${version}.apk" | head -n 2
+              "$BT/apksigner" verify --print-certs "/tmp/apks/${version}.apk" 2>&1 | grep -E "Signer #1 certificate SHA-256 digest|Signer #1 certificate DN" || true
+            else
+              echo "Release ${version} could not be downloaded"
+            fi
+          done
