@@ -962,17 +962,7 @@ public class MainActivity extends Activity {
             }
             showSettings();
         }));
-        body.addView(text("تنظیم کارمزد تسهیلات", 19, navy, true));
-        body.addView(text("این تغییر فقط روی تسهیلاتی اثر می‌گذارد که از این پس ثبت می‌شوند.", 14, ink, false));
-        Spinner sp = new Spinner(this);
-        String[] fees = {"۰ درصد", "۱ درصد", "۲ درصد", "۳ درصد", "۴ درصد"};
-        ArrayAdapter<String> a = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, fees);
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        sp.setAdapter(a); sp.setSelection(getFee()); body.addView(sp);
-        body.addView(button("ذخیره تنظیمات", () -> {
-            prefs.edit().putInt("loan_fee", sp.getSelectedItemPosition()).apply();
-            toast("تنظیم کارمزد ذخیره شد."); showDashboard();
-        }));
+
     }
 
     private void continueStartup() {
@@ -1549,7 +1539,11 @@ public class MainActivity extends Activity {
         Spinner count = new Spinner(this);
         setOptions(count,new String[]{"12","18","24","30","36","40","48"}); body.addView(count);
         EditText date = field("تاریخ پرداخت تسهیلات (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
-        body.addView(text("کارمزد این تسهیلات: " + getFee() + " درصد", 16, teal, true));
+        body.addView(text("درصد کارمزد این تسهیلات", 16, teal, true));
+        Spinner feeChoice = new Spinner(this);
+        setOptions(feeChoice,new String[]{"۰ درصد","۱ درصد","۲ درصد","۳ درصد","۴ درصد"});
+        feeChoice.setSelection(editId>=0?db.loanFee(editId):3);
+        body.addView(feeChoice);
         final boolean[] removeLoanDoc={false};
         if(editId>=0) {
             principal.setText(String.valueOf(oldPrincipal/10));
@@ -1560,7 +1554,7 @@ public class MainActivity extends Activity {
         body.addView(button("محاسبه اقساط و کارمزد", () -> {
             long p=amount(principal); int n=Integer.parseInt(count.getSelectedItem().toString());
             if(p<=0 || n<=0) { toast("مبلغ و تعداد اقساط را وارد کنید."); return; }
-            long fee=java.math.BigInteger.valueOf(p).multiply(java.math.BigInteger.valueOf(getFee())).divide(java.math.BigInteger.valueOf(100)).longValue();
+            long fee=java.math.BigInteger.valueOf(p).multiply(java.math.BigInteger.valueOf(feeChoice.getSelectedItemPosition())).divide(java.math.BigInteger.valueOf(100)).longValue();
             long net=p-fee;
             new AlertDialog.Builder(this).setTitle("محاسبه تسهیلات")
                 .setMessage("مبلغ تسهیلات: "+faNumber(p)+" تومان\nکارمزد: "+faNumber(fee)+" تومان\nمبلغ خالص پس از کسر کارمزد: "+faNumber(net)+" تومان\nتعداد اقساط: "+faNumber(n)+"\nمبلغ هر قسط (بر مبنای مبلغ اصل): "+faNumber(p/n)+" تومان")
@@ -1588,12 +1582,12 @@ public class MainActivity extends Activity {
             }
             if (!validDate(paidAt)) { toast("تاریخ پرداخت را صحیح وارد کنید."); return; }
             if(editId>=0) {
-                if(db.editLoanWithDocument(editId,principalRial,installments,paidAt,pendingDocument!=null,removeLoanDoc[0],pendingDocumentName,pendingDocument)) {
+                if(db.editLoanWithDocument(editId,principalRial,installments,paidAt,feeChoice.getSelectedItemPosition(),pendingDocument!=null,removeLoanDoc[0],pendingDocumentName,pendingDocument)) {
                     pendingDocument=null; pendingDocumentName=null; toast("تسهیلات ویرایش شد."); showLoans();
                 } else loanChangeFailed();
                 return;
             }
-            long result = db.addLoan(memberId, principalRial, installments, months, paidAt, getFee());
+            long result = db.addLoan(memberId, principalRial, installments, months, paidAt, feeChoice.getSelectedItemPosition());
             if (result != -1) { if(pendingDocument!=null) { try { db.saveDocument("loan",result,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("وام ثبت شد ولی ذخیره پیوست ناموفق بود."); } } toast("تسهیلات با موفقیت ثبت شد."); showLoans(); }
             else toast("ثبت تسهیلات انجام نشد.");
         }));
