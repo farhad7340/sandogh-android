@@ -70,7 +70,13 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this, fundFile());
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
-        if (!fundRegistry().getBoolean("initial_name_set",false)) { showInitialFundName(); return; }
+        if (!fundRegistry().getBoolean("initial_name_set",false)) {
+            // Existing installations must not be interrupted by onboarding after an update.
+            if (prefs.contains("pin_hash") || prefs.getBoolean("pin_disabled",false)) {
+                fundRegistry().edit().putBoolean("initial_name_set",true).apply();
+                continueStartup();
+            } else { showInitialFundName(); return; }
+        }
         continueStartup();
     }
 
