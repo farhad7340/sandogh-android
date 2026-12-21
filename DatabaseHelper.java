@@ -314,4 +314,27 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         } catch(android.database.sqlite.SQLiteException e) { return false; }
         finally { d.endTransaction(); }
     }
+
+    public Cursor transactionForEdit(long id) {
+        return getReadableDatabase().rawQuery("SELECT member_id,kind,category,amount_rial,happened_at,note FROM transactions WHERE id=?",new String[]{String.valueOf(id)});
+    }
+    public boolean editTransaction(long id,long member,String kind,String category,long amount,String date,String note,boolean delete,boolean replace,boolean remove,String filename,byte[] data) {
+        SQLiteDatabase d=getWritableDatabase(); String[] args={String.valueOf(id)};
+        if(!delete && (member<=0 || amount<=0 || !validDateShape(date) || !activeMemberExists(member) || !("دریافت".equals(kind)||"پرداخت".equals(kind)) || category==null || category.trim().isEmpty())) return false;
+        d.beginTransaction();
+        try {
+            if(delete) {
+                d.delete("receipts","transaction_id=?",args);
+                if(d.delete("transactions","id=?",args)!=1) return false;
+            } else {
+                ContentValues v=new ContentValues(); v.put("member_id",member); v.put("kind",kind); v.put("category",category);
+                v.put("amount_rial",amount); v.put("happened_at",date); v.put("note",note); v.put("updated_at",now());
+                if(d.update("transactions",v,"id=?",args)!=1) return false;
+                if(remove || replace) d.delete("receipts","transaction_id=?",args);
+                if(replace) saveReceipt(id,filename,data);
+            }
+            d.setTransactionSuccessful(); return true;
+        } catch(android.database.sqlite.SQLiteException e) { return false; }
+        finally { d.endTransaction(); }
+    }
 }
