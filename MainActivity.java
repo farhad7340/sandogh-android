@@ -1955,12 +1955,23 @@ public class MainActivity extends Activity {
                     String item=c.getString(0)+"\nمبلغ: "+money(c.getLong(1))+" تومان"
                         +"\nتاریخ: "+c.getString(2)
                         +"\nیادداشت: "+(c.getString(3)==null?"":c.getString(3));
+                    long emergencyId=c.getLong(4);
+                    String emergencyRecipient=c.getString(0);
                     TextView view=text(item,15,ink,true);
                     view.setBackground(panel(Color.WHITE,12));
                     view.setPadding(dp(14),dp(12),dp(14),dp(12));
+                    LinearLayout row=new LinearLayout(this);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.addView(view,new LinearLayout.LayoutParams(0,-2,1));
+                    TextView more=text("⋮",26,navy,true);
+                    more.setGravity(Gravity.CENTER);
+                    more.setContentDescription("گزینه‌های وام اضطراری");
+                    more.setBackgroundColor(Color.WHITE);
+                    row.addView(more,new LinearLayout.LayoutParams(dp(52),-1));
+                    more.setOnClickListener(v->showEmergencyRecordMenu(more,emergencyId,emergencyRecipient));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-                    lp.setMargins(0,dp(5),0,dp(5)); body.addView(view,lp);
-                    documentButton("emergency",c.getLong(4));
+                    lp.setMargins(0,dp(5),0,dp(5)); body.addView(row,lp);
+                    documentButton("emergency",emergencyId);
                 }
             }
             body.addView(text("تعداد سوابق اضطراری: "+faNumber(emergencyCount)
@@ -2210,18 +2221,48 @@ public class MainActivity extends Activity {
         try(Cursor c=db.emergencyRecords()) {
             while(c.moveToNext()) {
                 count++; total+=c.getLong(1);
-                TextView t=text(c.getString(0)+"\nمبلغ وام اضطراری (تومان): "+faNumber(c.getLong(1))+
-                    "\nتاریخ: "+c.getString(2)+"\nیادداشت: "+c.getString(3),16,ink,false);
-                t.setBackground(panel(Color.WHITE,12)); body.addView(t);
+                TextView t=text(c.getString(0)+"\\nمبلغ وام اضطراری (تومان): "+faNumber(c.getLong(1))+
+                    "\\nتاریخ: "+c.getString(2)+"\\nیادداشت: "+c.getString(3),16,ink,false);
+                t.setBackground(panel(Color.WHITE,12));
                 long id=c.getLong(4);
-                body.addView(button("ویرایش انتقال و پیوست",()->editEmergency(id)));
-                body.addView(button("حذف انتقال",()->new AlertDialog.Builder(this).setTitle("حذف انتقال")
-                    .setMessage("انتقال و پیوست آن برای همیشه حذف شود؟").setNegativeButton("انصراف",null)
-                    .setPositiveButton("حذف",(d,w)->{if(db.changeEmergency(id,"",0,"","",true,false,false,null,null)) showEmergency(); else toast("حذف انجام نشد.");}).show()));
+                String recipient=c.getString(0);
+                LinearLayout row=new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+                TextView more=text("⋮",26,navy,true);
+                more.setGravity(Gravity.CENTER);
+                more.setContentDescription("گزینه‌های وام اضطراری");
+                more.setBackgroundColor(Color.WHITE);
+                row.addView(more,new LinearLayout.LayoutParams(dp(52),-1));
+                more.setOnClickListener(v->showEmergencyRecordMenu(more,id,recipient));
+                body.addView(row);
+                documentButton("emergency",id);
             }
         }
         if(count==0) body.addView(text("هنوز انتقال امتیازی ثبت نشده است.",15,ink,false));
         body.addView(text("تعداد انتقال: "+faNumber(count)+" | جمع مبلغ (تومان): "+faNumber(total),17,navy,true));
+    }
+    private void showEmergencyRecordMenu(View anchor,long id,String recipient) {
+        android.widget.PopupMenu menu=new android.widget.PopupMenu(this,anchor);
+        menu.getMenu().add("ویرایش وام اضطراری");
+        menu.getMenu().add("حذف وام اضطراری");
+        menu.setOnMenuItemClickListener(item->{
+            if(item.getTitle().toString().startsWith("ویرایش")) {
+                editEmergency(id);
+            } else {
+                new AlertDialog.Builder(this).setTitle("حذف وام اضطراری")
+                    .setMessage("سابقه وام اضطراری و پیوست آن برای همیشه حذف شود؟")
+                    .setNegativeButton("انصراف",null)
+                    .setPositiveButton("حذف",(d,w)->{
+                        if(db.changeEmergency(id,"",0,"","",true,false,false,null,null)) {
+                            toast("سابقه وام اضطراری حذف شد.");
+                            if(loanListFilter==2 || loanListFilter==0) showLoans(); else showEmergency();
+                        } else toast("حذف انجام نشد.");
+                    }).show();
+            }
+            return true;
+        });
+        menu.show();
     }
     private void editEmergency(long id) {
         try(Cursor c=db.emergencyRecords()) {
