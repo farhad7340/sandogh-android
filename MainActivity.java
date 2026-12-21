@@ -70,6 +70,9 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this, fundFile());
         ReminderReceiver.start(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 801);
+        }
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
         if (!fundRegistry().getBoolean("initial_name_set",false)) {
             // Existing installations must not be interrupted by onboarding after an update.
