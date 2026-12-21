@@ -638,7 +638,7 @@ public class MainActivity extends Activity {
         },new int[]{2,1,0,3,4,5,8,7,6},new Runnable[]{
             this::showTransaction,this::showMembers,this::showMembers,
             this::showLoans,this::showLoan,this::showTransactions,
-            this::showEmergency,this::showReports,this::showSettings
+            this::addEmergency,this::showReports,this::showSettings
         });
     }
 
