@@ -299,14 +299,19 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             return c.moveToFirst()?c.getLong(0):-1;
         }
     }
-    public boolean editLoanWithDocument(long id,long principal,int count,String date,boolean replace,boolean remove,String filename,byte[] data) {
-        if(principal<=0 || count<1 || count>1200 || !validDateShape(date)) return false;
+    public int loanFee(long id) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT fee_percent FROM loans WHERE id=?",new String[]{String.valueOf(id)})) {
+            return c.moveToFirst()?c.getInt(0):3;
+        }
+    }
+    public boolean editLoanWithDocument(long id,long principal,int count,String date,int feePercent,boolean replace,boolean remove,String filename,byte[] data) {
+        if(principal<=0 || count<1 || count>1200 || feePercent<0 || feePercent>4 || !validDateShape(date)) return false;
         SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
         try {
             long member=loanMember(id);
             if(member<0 || hasLoanPayments(d,member)) return false;
             ContentValues v=new ContentValues(); v.put("principal_rial",principal);
-            v.put("installment_count",count); v.put("paid_at",date); v.put("updated_at",now());
+            v.put("installment_count",count); v.put("paid_at",date); v.put("fee_percent",feePercent); v.put("updated_at",now());
             if(d.update("loans",v,"id=?",new String[]{String.valueOf(id)})!=1) return false;
             if(remove || replace) d.delete("documents","type=? AND record_id=?",new String[]{"loan",String.valueOf(id)});
             if(replace) saveDocument("loan",id,filename,data);
