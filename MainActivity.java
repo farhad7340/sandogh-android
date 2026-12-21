@@ -1517,8 +1517,9 @@ public class MainActivity extends Activity {
         return new long[]{count,Math.max(0,balance/10)};
     }
     private void showLoan() { showLoan(-1); }
-    private void showLoan(long preset) {
-        base("ثبت تسهیلات");
+    private void showLoan(long preset) { loanForm(preset,-1,0,0,""); }
+    private void loanForm(long preset,long editId,long oldPrincipal,int oldCount,String oldDate) {
+        base(editId>=0?"ویرایش تسهیلات":"ثبت تسهیلات");
         pendingDocument=null; pendingDocumentName=null;
         body.addView(text("مشخصات تسهیلات", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
@@ -1549,6 +1550,13 @@ public class MainActivity extends Activity {
         setOptions(count,new String[]{"12","18","24","30","36","40","48"}); body.addView(count);
         EditText date = field("تاریخ پرداخت تسهیلات (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
         body.addView(text("کارمزد این تسهیلات: " + getFee() + " درصد", 16, teal, true));
+        final boolean[] removeLoanDoc={false};
+        if(editId>=0) {
+            principal.setText(String.valueOf(oldPrincipal/10));
+            for(int i=0;i<count.getCount();i++) if(String.valueOf(count.getItemAtPosition(i)).equals(String.valueOf(oldCount))) count.setSelection(i);
+            date.setText(oldDate);
+            member.input.setEnabled(false);
+        }
         body.addView(button("محاسبه اقساط و کارمزد", () -> {
             long p=amount(principal); int n=Integer.parseInt(count.getSelectedItem().toString());
             if(p<=0 || n<=0) { toast("مبلغ و تعداد اقساط را وارد کنید."); return; }
@@ -1559,7 +1567,11 @@ public class MainActivity extends Activity {
                 .setPositiveButton("بستن",null).show();
         }));
         documentLabel=text("درخواست تسهیلات: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
-        body.addView(button("پیوست درخواست تسهیلات",this::chooseDocument));
+        if(editId>=0) {
+            try(Cursor c=db.document("loan",editId)) { if(c.moveToFirst()) documentLabel.setText("پیوست فعلی: "+c.getString(0)); }
+            body.addView(button("حذف پیوست فعلی",()->{pendingDocument=null;pendingDocumentName=null;removeLoanDoc[0]=true;documentLabel.setText("پیوست در زمان ذخیره حذف می‌شود.");}));
+        }
+        body.addView(button("انتخاب یا جایگزینی پیوست درخواست تسهیلات",()->{removeLoanDoc[0]=false;chooseDocument();}));
         body.addView(button("ثبت تسهیلات", () -> {
             long memberId = member.selectedId();
             long principalToman = amount(principal);
@@ -1575,6 +1587,12 @@ public class MainActivity extends Activity {
                 toast("تعداد و فاصله اقساط معتبر نیست."); return;
             }
             if (!validDate(paidAt)) { toast("تاریخ پرداخت را صحیح وارد کنید."); return; }
+            if(editId>=0) {
+                if(db.editLoanWithDocument(editId,principalRial,installments,paidAt,pendingDocument!=null,removeLoanDoc[0],pendingDocumentName,pendingDocument)) {
+                    pendingDocument=null; pendingDocumentName=null; toast("تسهیلات ویرایش شد."); showLoans();
+                } else loanChangeFailed();
+                return;
+            }
             long result = db.addLoan(memberId, principalRial, installments, months, paidAt, getFee());
             if (result != -1) { if(pendingDocument!=null) { try { db.saveDocument("loan",result,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("وام ثبت شد ولی ذخیره پیوست ناموفق بود."); } } toast("تسهیلات با موفقیت ثبت شد."); showLoans(); }
             else toast("ثبت تسهیلات انجام نشد.");
@@ -1872,32 +1890,11 @@ public class MainActivity extends Activity {
             }).show();
     }
     private void editLoanRecord(long id,String name,long principal,int count,String date) {
-        LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(24,12,24,8);
-        EditText p=new EditText(this); p.setHint("مبلغ به تومان"); p.setInputType(InputType.TYPE_CLASS_NUMBER);
-        p.setText(String.valueOf(principal/10)); form.addView(p);
-        TextView countLabel=text("تعداد اقساط",14,ink,true); form.addView(countLabel);
-        Spinner n=new Spinner(this);
-        ArrayList<String> counts=new ArrayList<>();
-        for(String item:new String[]{"12","18","24","30","36","40","48"}) counts.add(item);
-        if(!counts.contains(String.valueOf(count))) counts.add(String.valueOf(count));
-        setOptions(n,counts.toArray(new String[0])); n.setSelection(counts.indexOf(String.valueOf(count))); form.addView(n);
-        EditText dt=new EditText(this); dt.setHint("تاریخ پرداخت سال/ماه/روز"); dt.setSingleLine(true);
-        dt.setText(date); datePicker(dt); form.addView(dt);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("ویرایش تسهیلات "+name)
-            .setView(form).setNegativeButton("انصراف",null).setPositiveButton("ذخیره",null).create();
-        dialog.setOnShowListener(x -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            long val=amount(p); int num;
-            try { num=Integer.parseInt(n.getSelectedItem().toString()); }
-            catch(Exception e) { toast("تعداد اقساط معتبر نیست."); return; }
-            String day=toEnglishDigits(dt.getText().toString().trim());
-            long rial=tomanToRial(val);
-            if(rial<=0 || num<1 || num>1200 || !validDate(day)) { toast("مبلغ، تعداد اقساط یا تاریخ معتبر نیست."); return; }
-            if(db.changeLoan(id,rial,num,day,false)) { dialog.dismiss(); toast("تسهیلات ویرایش شد."); showLoans(); }
-            else { dialog.dismiss(); loanChangeFailed(); }
-        }));
-        dialog.show();
+        long member=db.loanMember(id);
+        if(member<0) { toast("عضو تسهیلات پیدا نشد."); return; }
+        loanForm(member,id,principal,count,date);
     }
+
     private void showLoans() {
         base("فهرست تسهیلات");
         try (Cursor c = db.getLoans()) {
