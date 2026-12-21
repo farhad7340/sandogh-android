@@ -2209,7 +2209,12 @@ public class MainActivity extends Activity {
         EditText note=field("یادداشت و توضیحات (اختیاری)",InputType.TYPE_CLASS_TEXT);
         documentLabel=text("درخواست وام اضطراری: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
         if(editId>=0) {
-            recipient.input.setText(oldName); points.setText(String.valueOf(oldPoints)); date.setText(oldDate); note.setText(oldNote);
+            boolean found=false;
+            for(java.util.Map.Entry<String,Long> entry:recipient.ids.entrySet()) {
+                if(entry.getKey().equals(oldName)) { recipient.input.setText(entry.getKey(),false); found=true; break; }
+            }
+            if(!found) recipient.input.setText(oldName,false);
+            points.setText(String.valueOf(oldPoints)); date.setText(oldDate); note.setText(oldNote);
             try(Cursor c=db.document("emergency",editId)) { if(c.moveToFirst()) documentLabel.setText("پیوست فعلی: "+c.getString(0)); }
             body.addView(button("حذف پیوست فعلی",()->{pendingDocument=null;pendingDocumentName=null;removeDoc[0]=true;documentLabel.setText("پیوست در زمان ذخیره حذف می‌شود.");}));
         }
