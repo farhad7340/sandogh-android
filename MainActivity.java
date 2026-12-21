@@ -2396,3 +2396,4 @@ public class MainActivity extends Activity {
         fabParams.setMargins(0,0,dp(20),dp(20));
         page.addView(fab,fabParams);
     }
+}
