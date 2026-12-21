@@ -1912,11 +1912,11 @@ public class MainActivity extends Activity {
                 while (c.moveToNext()) {
                     found=true;
                     String item = c.getString(1) + " " + c.getString(2)
-                            + "\\nمبلغ: " + money(c.getLong(3) / 10) + " تومان"
-                            + "\\nتعداد اقساط: " + c.getInt(4)
-                            + "\\nکارمزد ثبت‌شده: " + c.getDouble(7) + "٪"
-                            + "\\nتاریخ پرداخت: " + c.getString(5)
-                            + "\\nوضعیت: " + c.getString(6);
+                            + "\nمبلغ: " + money(c.getLong(3) / 10) + " تومان"
+                            + "\nتعداد اقساط: " + c.getInt(4)
+                            + "\nکارمزد ثبت‌شده: " + c.getDouble(7) + "٪"
+                            + "\nتاریخ پرداخت: " + c.getString(5)
+                            + "\nوضعیت: " + c.getString(6);
                     TextView view = text(item, 15, ink, true); view.setBackgroundColor(Color.WHITE);
                     view.setPadding(16, 18, 16, 18);
                     final long loanId=c.getLong(0), principal=c.getLong(3);
@@ -1952,9 +1952,9 @@ public class MainActivity extends Activity {
             try(Cursor c=db.emergencyRecords()) {
                 while(c.moveToNext()) {
                     found=true; emergencyCount++; emergencyTotal+=c.getLong(1);
-                    String item=c.getString(0)+"\\nمبلغ: "+money(c.getLong(1))+" تومان"
-                        +"\\nتاریخ: "+c.getString(2)
-                        +"\\nیادداشت: "+(c.getString(3)==null?"":c.getString(3));
+                    String item=c.getString(0)+"\nمبلغ: "+money(c.getLong(1))+" تومان"
+                        +"\nتاریخ: "+c.getString(2)
+                        +"\nیادداشت: "+(c.getString(3)==null?"":c.getString(3));
                     TextView view=text(item,15,ink,true);
                     view.setBackground(panel(Color.WHITE,12));
                     view.setPadding(dp(14),dp(12),dp(14),dp(12));
@@ -2314,7 +2314,7 @@ public class MainActivity extends Activity {
                 while(c.moveToNext()) {
                     long id=c.getLong(0); String name=c.getString(1)+" "+c.getString(2);
                     long principal=c.getLong(3); int count=c.getInt(4); String date=c.getString(5);
-                    body.addView(text(name+"\\nپرداخت تسهیلات: "+money(principal/10)+" تومان\\nتاریخ: "+date,15,ink,true));
+                    body.addView(text(name+"\nپرداخت تسهیلات: "+money(principal/10)+" تومان\nتاریخ: "+date,15,ink,true));
                     body.addView(button("ویرایش تسهیلات",()->editLoanRecord(id,name,principal,count,date)));
                     body.addView(button("حذف تسهیلات",()->confirmDeleteLoan(id,name)));
                 }
@@ -2332,9 +2332,9 @@ public class MainActivity extends Activity {
                         && !"تسویه کامل حساب عضو".equals(category) && !"عودت مانده اندوخته عضو".equals(category)))) continue;
                 shown++;
                 String item = c.getString(1) + " " + c.getString(2)
-                        + "\\nنوع: " + c.getString(3) + " | " + c.getString(4)
-                        + "\\nمبلغ: " + money(c.getLong(5) / 10) + " تومان"
-                        + "\\nتاریخ: " + c.getString(6);
+                        + "\nنوع: " + c.getString(3) + " | " + c.getString(4)
+                        + "\nمبلغ: " + money(c.getLong(5) / 10) + " تومان"
+                        + "\nتاریخ: " + c.getString(6);
                 TextView view = text(item, 15, ink, true);
                 view.setPadding(dp(14),dp(12),dp(14),dp(12));
                 view.setBackgroundColor(Color.WHITE);
