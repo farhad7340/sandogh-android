@@ -1821,6 +1821,42 @@ public class MainActivity extends Activity {
         }));
     }
 
+
+    private void loanChangeFailed() {
+        new AlertDialog.Builder(this).setTitle("امکان تغییر نیست")
+            .setMessage("اگر برای این عضو پرداخت قسط ثبت شده باشد، ویرایش یا حذف تسهیلات برای جلوگیری از تغییر ناخواسته محاسبات مجاز نیست. در غیر این صورت اطلاعات را بررسی کنید.")
+            .setPositiveButton("بستن",null).show();
+    }
+    private void confirmDeleteLoan(long id,String name) {
+        new AlertDialog.Builder(this).setTitle("حذف تسهیلات")
+            .setMessage("تسهیلات "+name+" و پیوست آن حذف شود؟ این عملیات قابل بازگشت نیست.")
+            .setNegativeButton("انصراف",null).setPositiveButton("حذف", (d,w) -> {
+                if(db.changeLoan(id,0,0,"",true)) { toast("تسهیلات حذف شد."); showLoans(); }
+                else loanChangeFailed();
+            }).show();
+    }
+    private void editLoanRecord(long id,String name,long principal,int count,String date) {
+        LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(24,12,24,8);
+        EditText p=new EditText(this); p.setHint("مبلغ به تومان"); p.setInputType(InputType.TYPE_CLASS_NUMBER);
+        p.setText(String.valueOf(principal/10)); form.addView(p);
+        EditText n=new EditText(this); n.setHint("تعداد اقساط"); n.setInputType(InputType.TYPE_CLASS_NUMBER);
+        n.setText(String.valueOf(count)); form.addView(n);
+        EditText dt=new EditText(this); dt.setHint("تاریخ پرداخت سال/ماه/روز"); dt.setText(date); form.addView(dt);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("ویرایش تسهیلات "+name)
+            .setView(form).setNegativeButton("انصراف",null).setPositiveButton("ذخیره",null).create();
+        dialog.setOnShowListener(x -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            long val=amount(p); int num;
+            try { num=Integer.parseInt(toEnglishDigits(n.getText().toString().trim())); }
+            catch(Exception e) { toast("تعداد اقساط معتبر نیست."); return; }
+            String day=toEnglishDigits(dt.getText().toString().trim());
+            long rial=tomanToRial(val);
+            if(rial<=0 || num<1 || num>1200 || !validDate(day)) { toast("مبلغ، تعداد اقساط یا تاریخ معتبر نیست."); return; }
+            if(db.changeLoan(id,rial,num,day,false)) { dialog.dismiss(); toast("تسهیلات ویرایش شد."); showLoans(); }
+            else { dialog.dismiss(); loanChangeFailed(); }
+        }));
+        dialog.show();
+    }
     private void showLoans() {
         base("فهرست تسهیلات");
         try (Cursor c = db.getLoans()) {
@@ -1834,9 +1870,30 @@ public class MainActivity extends Activity {
                         + "\nوضعیت: " + c.getString(6);
                 TextView view = text(item, 15, ink, true); view.setBackgroundColor(Color.WHITE);
                 view.setPadding(16, 18, 16, 18);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                lp.setMargins(0, 8, 0, 8); body.addView(view, lp);
-                documentButton("loan",c.getLong(0));
+                final long loanId=c.getLong(0), principal=c.getLong(3);
+                final int count=c.getInt(4);
+                final String date=c.getString(5), name=c.getString(1)+" "+c.getString(2);
+                LinearLayout row=new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.addView(view,new LinearLayout.LayoutParams(0,-2,1));
+                TextView more=text("⋮",26,navy,true);
+                more.setGravity(Gravity.CENTER); more.setContentDescription("گزینه‌های تسهیلات "+name);
+                more.setBackgroundColor(Color.WHITE);
+                row.addView(more,new LinearLayout.LayoutParams(52,-1));
+                more.setOnClickListener(v -> {
+                    android.widget.PopupMenu menu=new android.widget.PopupMenu(this,more);
+                    menu.getMenu().add("ویرایش تسهیلات");
+                    menu.getMenu().add("حذف تسهیلات");
+                    menu.setOnMenuItemClickListener(mi -> {
+                        if(mi.getTitle().toString().equals("ویرایش تسهیلات")) editLoanRecord(loanId,name,principal,count,date);
+                        else confirmDeleteLoan(loanId,name);
+                        return true;
+                    });
+                    menu.show();
+                });
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+                lp.setMargins(0,8,0,8); body.addView(row,lp);
+                documentButton("loan",loanId);
             }
         }
         body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
