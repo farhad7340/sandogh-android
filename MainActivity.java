@@ -1285,17 +1285,25 @@ public class MainActivity extends Activity {
         try(Cursor c=db.getMember(id)) {
             if(!c.moveToFirst()) return;
             base("ویرایش عضو");
+            body.addView(text("پرونده عضو",19,navy,true));
             EditText first=field("نام",InputType.TYPE_CLASS_TEXT); first.setText(c.getString(2));
             EditText last=field("نام خانوادگی",InputType.TYPE_CLASS_TEXT); last.setText(c.getString(3));
-            EditText nid=field("کد ملی",InputType.TYPE_CLASS_NUMBER); nid.setText(c.getString(1));
-            EditText mobile=field("موبایل",InputType.TYPE_CLASS_PHONE); mobile.setText(c.getString(4));
+            EditText nid=field("کد ملی ۱۰ رقمی",InputType.TYPE_CLASS_NUMBER); nid.setText(c.getString(1));
+            EditText mobile=field("شماره موبایل",InputType.TYPE_CLASS_PHONE); mobile.setText(c.getString(4));
+            EditText joined=field("تاریخ عضویت",InputType.TYPE_CLASS_TEXT); joined.setText(c.getString(5));
+            long current=db.getCurrentContribution(id,todayPersianDate());
+            body.addView(text("سهم ماهانه فعلی: "+money(current)+" تومان",15,ink,true));
             body.addView(button("ذخیره تغییرات",()->{
                 String n=toEnglishDigits(nid.getText().toString().trim());
                 String f=first.getText().toString().trim(), l=last.getText().toString().trim();
-                if(f.isEmpty()||l.isEmpty()||n.length()!=10||!validNationalId(n)) {toast("نام و کد ملی را بررسی کنید.");return;}
-                if(db.updateMember(id,n,f,l,mobile.getText().toString().trim())) {toast("ویرایش انجام شد.");showMembers();}
+                String j=toEnglishDigits(joined.getText().toString().trim());
+                if(f.isEmpty()||l.isEmpty()||!n.matches("[0-9]{10}")||!validNationalId(n)) {toast("نام و کد ملی را بررسی کنید.");return;}
+                if(j.isEmpty()) j="ثبت نشده";
+                if(!j.equals("ثبت نشده")&&!validDate(j)) {toast("تاریخ عضویت معتبر نیست.");return;}
+                if(db.updateMemberProfile(id,n,f,l,mobile.getText().toString().trim(),j)) {toast("ویرایش انجام شد.");showMembers();}
                 else toast("ویرایش انجام نشد؛ کد ملی تکراری است یا خطایی رخ داده است.");
             }));
+            body.addView(button("تغییر مبلغ سهم ماهانه",()->showChangeContribution(id,current)));
             body.addView(button("بازگشت",this::showMembers));
         }
     }
