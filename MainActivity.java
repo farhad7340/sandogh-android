@@ -633,9 +633,9 @@ public class MainActivity extends Activity {
         metricPair(metrics,"کل اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
         metricPair(metrics,"جمع پرداختی‌ها",paid/10,"اقساط وصول‌شده",repayments/10);
         metricPair(metrics,"مجموع کارمزدهای دریافت‌شده",totalFeesReceived/10,"اقساط وصول‌نشده",Math.max(0,principal-repayments)/10);
-        metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"مجموع تسهیلات پرداختی",principal/10,false,true);
+        metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"مجموع تسهیلات پرداختی",principal/10,false,true,true);
         metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,
-            "مجموع وام‌های اضطراری پرداخت شده",emergencyPaid,false,true);
+            "مجموع وام‌های اضطراری پرداخت شده",emergencyPaid,false,true,true);
 
         LinearLayout quick=new LinearLayout(this);
         quick.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -652,8 +652,9 @@ public class MainActivity extends Activity {
     }
 
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
-    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean money) { metricPair(parent,a,av,b,bv,money,money); }
-    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean moneyA,boolean moneyB) {
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean money) { metricPair(parent,a,av,b,bv,money,money,false); }
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean moneyA,boolean moneyB) { metricPair(parent,a,av,b,bv,moneyA,moneyB,false); }
+    private void metricPair(LinearLayout parent,String a,long av,String b,long bv,boolean moneyA,boolean moneyB,boolean emphasizeFirstNumber) {
         LinearLayout row=new LinearLayout(this);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
@@ -670,7 +671,8 @@ public class MainActivity extends Activity {
             ml.setMinHeight(dp(36));
             if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
-            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),19,0xff24d9e1,true);
+            int numberSize=(i==0 && emphasizeFirstNumber)?24:19;
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),numberSize,0xff24d9e1,true);
             mv.setGravity(Gravity.CENTER);
             tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(40)));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(86),1);
@@ -815,7 +817,7 @@ public class MainActivity extends Activity {
         sl.setGravity(Gravity.CENTER);
         sl.setMinHeight(dp(36));
         tile.addView(sl,new LinearLayout.LayoutParams(-1,-2));
-        TextView sv=text(value,19,0xff24d9e1,true);
+        TextView sv=text(value,23,0xff24d9e1,true);
         sv.setGravity(Gravity.CENTER);
         tile.addView(sv,new LinearLayout.LayoutParams(-1,dp(40)));
         tile.setOnClickListener(v->action.run());
@@ -1889,46 +1891,84 @@ public class MainActivity extends Activity {
         loanForm(member,id,principal,count,date);
     }
 
+    private int loanListFilter=0;
     private void showLoans() {
         base("فهرست تسهیلات");
-        try (Cursor c = db.getLoans()) {
-            if (c.getCount() == 0) body.addView(text("هنوز تسهیلاتی ثبت نشده است.", 15, ink, false));
-            while (c.moveToNext()) {
-                String item = c.getString(1) + " " + c.getString(2)
-                        + "\nمبلغ: " + money(c.getLong(3) / 10) + " تومان"
-                        + "\nتعداد اقساط: " + c.getInt(4)
-                        + "\nکارمزد ثبت‌شده: " + c.getDouble(7) + "٪"
-                        + "\nتاریخ پرداخت: " + c.getString(5)
-                        + "\nوضعیت: " + c.getString(6);
-                TextView view = text(item, 15, ink, true); view.setBackgroundColor(Color.WHITE);
-                view.setPadding(16, 18, 16, 18);
-                final long loanId=c.getLong(0), principal=c.getLong(3);
-                final int count=c.getInt(4);
-                final String date=c.getString(5), name=c.getString(1)+" "+c.getString(2);
-                LinearLayout row=new LinearLayout(this);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.addView(view,new LinearLayout.LayoutParams(0,-2,1));
-                TextView more=text("⋮",26,navy,true);
-                more.setGravity(Gravity.CENTER); more.setContentDescription("گزینه‌های تسهیلات "+name);
-                more.setBackgroundColor(Color.WHITE);
-                row.addView(more,new LinearLayout.LayoutParams(52,-1));
-                more.setOnClickListener(v -> {
-                    android.widget.PopupMenu menu=new android.widget.PopupMenu(this,more);
-                    menu.getMenu().add("ویرایش تسهیلات");
-                    menu.getMenu().add("حذف تسهیلات");
-                    menu.setOnMenuItemClickListener(mi -> {
-                        if(mi.getTitle().toString().equals("ویرایش تسهیلات")) editLoanRecord(loanId,name,principal,count,date);
-                        else confirmDeleteLoan(loanId,name);
-                        return true;
+        body.addView(text("دسته‌بندی تسهیلات",16,ink,true));
+        Spinner category=new Spinner(this);
+        setOptions(category,new String[]{"همه تسهیلات","تسهیلات عادی","وام‌های اضطراری / انتقال امتیاز"});
+        category.setSelection(loanListFilter);
+        body.addView(category);
+        category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id) {
+                if(pos!=loanListFilter){loanListFilter=pos;showLoans();}
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+        });
+        boolean found=false;
+        if(loanListFilter!=2) {
+            body.addView(text("تسهیلات عادی",18,navy,true));
+            try (Cursor c = db.getLoans()) {
+                while (c.moveToNext()) {
+                    found=true;
+                    String item = c.getString(1) + " " + c.getString(2)
+                            + "\\nمبلغ: " + money(c.getLong(3) / 10) + " تومان"
+                            + "\\nتعداد اقساط: " + c.getInt(4)
+                            + "\\nکارمزد ثبت‌شده: " + c.getDouble(7) + "٪"
+                            + "\\nتاریخ پرداخت: " + c.getString(5)
+                            + "\\nوضعیت: " + c.getString(6);
+                    TextView view = text(item, 15, ink, true); view.setBackgroundColor(Color.WHITE);
+                    view.setPadding(16, 18, 16, 18);
+                    final long loanId=c.getLong(0), principal=c.getLong(3);
+                    final int count=c.getInt(4);
+                    final String date=c.getString(5), name=c.getString(1)+" "+c.getString(2);
+                    LinearLayout row=new LinearLayout(this);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.addView(view,new LinearLayout.LayoutParams(0,-2,1));
+                    TextView more=text("⋮",26,navy,true);
+                    more.setGravity(Gravity.CENTER); more.setContentDescription("گزینه‌های تسهیلات "+name);
+                    more.setBackgroundColor(Color.WHITE);
+                    row.addView(more,new LinearLayout.LayoutParams(dp(52),-1));
+                    more.setOnClickListener(v -> {
+                        android.widget.PopupMenu menu=new android.widget.PopupMenu(this,more);
+                        menu.getMenu().add("ویرایش تسهیلات");
+                        menu.getMenu().add("حذف تسهیلات");
+                        menu.setOnMenuItemClickListener(mi -> {
+                            if(mi.getTitle().toString().equals("ویرایش تسهیلات")) editLoanRecord(loanId,name,principal,count,date);
+                            else confirmDeleteLoan(loanId,name);
+                            return true;
+                        });
+                        menu.show();
                     });
-                    menu.show();
-                });
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-                lp.setMargins(0,8,0,8); body.addView(row,lp);
-                documentButton("loan",loanId);
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+                    lp.setMargins(0,dp(8),0,dp(8)); body.addView(row,lp);
+                    documentButton("loan",loanId);
+                }
             }
         }
-        body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
+        if(loanListFilter!=1) {
+            body.addView(text("وام‌های اضطراری / انتقال امتیاز",18,navy,true));
+            long emergencyCount=0, emergencyTotal=0;
+            try(Cursor c=db.emergencyRecords()) {
+                while(c.moveToNext()) {
+                    found=true; emergencyCount++; emergencyTotal+=c.getLong(1);
+                    String item=c.getString(0)+"\\nمبلغ: "+money(c.getLong(1))+" تومان"
+                        +"\\nتاریخ: "+c.getString(2)
+                        +"\\nیادداشت: "+(c.getString(3)==null?"":c.getString(3));
+                    TextView view=text(item,15,ink,true);
+                    view.setBackground(panel(Color.WHITE,12));
+                    view.setPadding(dp(14),dp(12),dp(14),dp(12));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+                    lp.setMargins(0,dp(5),0,dp(5)); body.addView(view,lp);
+                    documentButton("emergency",c.getLong(4));
+                }
+            }
+            body.addView(text("تعداد سوابق اضطراری: "+faNumber(emergencyCount)
+                +" | جمع مبلغ: "+money(emergencyTotal)+" تومان",16,navy,true));
+            body.addView(button("چاپ گزارش وام‌های اضطراری",this::printEmergency));
+        }
+        if(!found) body.addView(text("در این دسته هنوز موردی ثبت نشده است.",15,ink,false));
+        if(loanListFilter!=2) body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
     }
 
     private EditText reportFrom, reportTo;
@@ -2260,6 +2300,7 @@ public class MainActivity extends Activity {
         base("گردش تراکنش‌ها");
         String[] filters={"همه تراکنش‌ها","سهم عضویت ماهانه","پرداخت قسط تسهیلات",
             "پرداخت تسهیلات","تسویه کامل حساب عضو","عودت مانده سهام عضویت","سایر موارد"};
+        body.setPadding(dp(14),dp(14),dp(14),dp(100));
         body.addView(text("دسته‌بندی تراکنش‌ها",16,ink,true));
         Spinner filter=new Spinner(this); setOptions(filter,filters); filter.setSelection(transactionFilter); body.addView(filter);
         filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
@@ -2273,7 +2314,7 @@ public class MainActivity extends Activity {
                 while(c.moveToNext()) {
                     long id=c.getLong(0); String name=c.getString(1)+" "+c.getString(2);
                     long principal=c.getLong(3); int count=c.getInt(4); String date=c.getString(5);
-                    body.addView(text(name+"\nپرداخت تسهیلات: "+money(principal/10)+" تومان\nتاریخ: "+date,15,ink,true));
+                    body.addView(text(name+"\\nپرداخت تسهیلات: "+money(principal/10)+" تومان\\nتاریخ: "+date,15,ink,true));
                     body.addView(button("ویرایش تسهیلات",()->editLoanRecord(id,name,principal,count,date)));
                     body.addView(button("حذف تسهیلات",()->confirmDeleteLoan(id,name)));
                 }
@@ -2285,27 +2326,51 @@ public class MainActivity extends Activity {
                 String category=c.getString(4);
                 if(transactionFilter==3) continue;
                 if(transactionFilter>0 && !(filters[transactionFilter].equals(category)
-                    || (transactionFilter==4 && "تسویه حساب کامل با عضو".equals(category))
+                    || (transactionFilter==4 && "تسویه کامل حساب عضو".equals(category))
                     || (transactionFilter==5 && "عودت مانده اندوخته عضو".equals(category))
                     || (transactionFilter==6 && !java.util.Arrays.asList(filters).contains(category)
-                        && !"تسویه حساب کامل با عضو".equals(category) && !"عودت مانده اندوخته عضو".equals(category)))) continue;
+                        && !"تسویه کامل حساب عضو".equals(category) && !"عودت مانده اندوخته عضو".equals(category)))) continue;
                 shown++;
                 String item = c.getString(1) + " " + c.getString(2)
-                        + "\nنوع: " + c.getString(3) + " | " + c.getString(4)
-                        + "\nمبلغ: " + money(c.getLong(5) / 10) + " تومان"
-                        + "\nتاریخ: " + c.getString(6);
-                TextView view = text(item, 15, ink, true); view.setBackgroundColor(Color.WHITE);
-                view.setPadding(16, 18, 16, 18);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                lp.setMargins(0, 8, 0, 8); body.addView(view, lp);
+                        + "\\nنوع: " + c.getString(3) + " | " + c.getString(4)
+                        + "\\nمبلغ: " + money(c.getLong(5) / 10) + " تومان"
+                        + "\\nتاریخ: " + c.getString(6);
+                TextView view = text(item, 15, ink, true);
+                view.setPadding(dp(14),dp(12),dp(14),dp(12));
+                view.setBackgroundColor(Color.WHITE);
+                LinearLayout row=new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackgroundColor(Color.WHITE);
+                row.addView(view,new LinearLayout.LayoutParams(0,-2,1));
                 long tid=c.getLong(0);
-                body.addView(button("ویرایش تراکنش و رسید",()->transactionForm(-1,false,tid)));
-                body.addView(button("حذف تراکنش",()->new AlertDialog.Builder(this).setTitle("حذف تراکنش")
-                    .setMessage("تراکنش و رسید آن برای همیشه حذف شود؟").setNegativeButton("انصراف",null)
-                    .setPositiveButton("حذف",(d,w)->{
-                        if(db.editTransaction(tid,0,"","",0,"","",true,false,false,null,null)){toast("تراکنش حذف شد.");showTransactions();}
-                        else toast("حذف انجام نشد.");
-                    }).show()));
+                TextView more=text("⋮",26,navy,true);
+                more.setGravity(Gravity.CENTER);
+                more.setContentDescription("گزینه‌های تراکنش");
+                more.setBackgroundColor(Color.WHITE);
+                row.addView(more,new LinearLayout.LayoutParams(dp(52),-1));
+                more.setOnClickListener(v->{
+                    android.widget.PopupMenu menu=new android.widget.PopupMenu(this,more);
+                    menu.getMenu().add("ویرایش تراکنش");
+                    menu.getMenu().add("حذف تراکنش");
+                    menu.setOnMenuItemClickListener(mi->{
+                        if(mi.getTitle().toString().equals("ویرایش تراکنش")) {
+                            transactionForm(-1,false,tid);
+                        } else {
+                            new AlertDialog.Builder(this).setTitle("حذف تراکنش")
+                                .setMessage("تراکنش و رسید آن برای همیشه حذف شود؟")
+                                .setNegativeButton("انصراف",null)
+                                .setPositiveButton("حذف",(d,w)->{
+                                    if(db.editTransaction(tid,0,"","",0,"","",true,false,false,null,null)){
+                                        toast("تراکنش حذف شد.");showTransactions();
+                                    } else toast("حذف انجام نشد.");
+                                }).show();
+                        }
+                        return true;
+                    });
+                    menu.show();
+                });
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+                lp.setMargins(0,dp(8),0,dp(8)); body.addView(row,lp);
                 try(Cursor receipt=db.receipt(tid)) {
                     if(receipt.moveToFirst()) {
                         String filename=receipt.getString(0);
@@ -2315,7 +2380,19 @@ public class MainActivity extends Activity {
             }
             if(shown==0 && transactionFilter!=3) body.addView(text("تراکنشی در این دسته وجود ندارد.",15,ink,false));
         }
-        body.addView(button("＋ ثبت تراکنش جدید", this::showTransaction));
-        body.addView(button("بازگشت به داشبورد", this::showDashboard));
+        android.view.View scroll=root.getChildAt(1);
+        root.removeView(scroll);
+        android.widget.FrameLayout page=new android.widget.FrameLayout(this);
+        root.addView(page,new LinearLayout.LayoutParams(-1,0,1));
+        page.addView(scroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        TextView fab=text("＋",30,Color.WHITE,true);
+        fab.setGravity(Gravity.CENTER);
+        fab.setContentDescription("ثبت تراکنش جدید");
+        fab.setBackground(gradient(0xff08a9b8,0xff075f8c,40));
+        fab.setElevation(dp(9));
+        fab.setOnClickListener(v->showTransaction());
+        android.widget.FrameLayout.LayoutParams fabParams=new android.widget.FrameLayout.LayoutParams(
+            dp(58),dp(58),Gravity.BOTTOM|Gravity.RIGHT);
+        fabParams.setMargins(0,0,dp(20),dp(20));
+        page.addView(fab,fabParams);
     }
-}
