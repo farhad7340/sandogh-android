@@ -2174,13 +2174,28 @@ public class MainActivity extends Activity {
                 TextView t=text(c.getString(0)+"\nمبلغ وام اضطراری (تومان): "+faNumber(c.getLong(1))+
                     "\nتاریخ: "+c.getString(2)+"\nیادداشت: "+c.getString(3),16,ink,false);
                 t.setBackground(panel(Color.WHITE,12)); body.addView(t);
+                long id=c.getLong(4);
+                body.addView(button("ویرایش انتقال و پیوست",()->editEmergency(id)));
+                body.addView(button("حذف انتقال",()->new AlertDialog.Builder(this).setTitle("حذف انتقال")
+                    .setMessage("انتقال و پیوست آن برای همیشه حذف شود؟").setNegativeButton("انصراف",null)
+                    .setPositiveButton("حذف",(d,w)->{if(db.changeEmergency(id,"",0,"","",true,false,false,null,null)) showEmergency(); else toast("حذف انجام نشد.");}).show()));
             }
         }
         if(count==0) body.addView(text("هنوز انتقال امتیازی ثبت نشده است.",15,ink,false));
         body.addView(text("تعداد انتقال: "+faNumber(count)+" | جمع مبلغ (تومان): "+faNumber(total),17,navy,true));
     }
-    private void addEmergency() {
-        base("ثبت وام اضطراری / انتقال امتیاز");
+    private void editEmergency(long id) {
+        try(Cursor c=db.emergencyRecords()) {
+            while(c.moveToNext()) if(c.getLong(4)==id) {
+                emergencyForm(id,c.getString(0),c.getLong(1),c.getString(2),c.getString(3)); return;
+            }
+        }
+        toast("رکورد پیدا نشد.");
+    }
+    private void addEmergency() { emergencyForm(-1,"",0,"",""); }
+    private void emergencyForm(long editId,String oldName,long oldPoints,String oldDate,String oldNote) {
+        base(editId>=0?"ویرایش انتقال امتیاز":"ثبت وام اضطراری / انتقال امتیاز");
+        final boolean[] removeDoc={false};
         pendingDocument=null; pendingDocumentName=null;
         body.addView(text("عضو دریافت‌کننده را از فهرست اعضای ثبت‌شده جستجو و انتخاب کنید. این بخش انتقال امتیاز را ثبت می‌کند و به‌تنهایی تراکنش نقدی یا وام اقساطی ایجاد نمی‌کند.",15,ink,false));
         MemberSelection recipient=memberPicker();
@@ -2188,7 +2203,12 @@ public class MainActivity extends Activity {
         EditText date=field("تاریخ انتقال",InputType.TYPE_CLASS_TEXT);
         EditText note=field("یادداشت و توضیحات (اختیاری)",InputType.TYPE_CLASS_TEXT);
         documentLabel=text("درخواست وام اضطراری: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
-        body.addView(button("پیوست درخواست وام اضطراری",this::chooseDocument));
+        if(editId>=0) {
+            recipient.input.setText(oldName); points.setText(String.valueOf(oldPoints)); date.setText(oldDate); note.setText(oldNote);
+            try(Cursor c=db.document("emergency",editId)) { if(c.moveToFirst()) documentLabel.setText("پیوست فعلی: "+c.getString(0)); }
+            body.addView(button("حذف پیوست فعلی",()->{pendingDocument=null;pendingDocumentName=null;removeDoc[0]=true;documentLabel.setText("پیوست در زمان ذخیره حذف می‌شود.");}));
+        }
+        body.addView(button("انتخاب یا جایگزینی پیوست",()->{removeDoc[0]=false;chooseDocument();}));
         body.addView(button("ذخیره انتقال امتیاز",()->{
             long memberId=recipient.selectedId();
             String name=recipient.input.getText().toString().trim();
@@ -2196,6 +2216,12 @@ public class MainActivity extends Activity {
             long n=amount(points);
             if(memberId<0) { toast("عضو را از فهرست پیشنهادها انتخاب کنید؛ تایپ نام به‌تنهایی کافی نیست."); return; }
             if(n<=0 || !validDate(day)) { toast("تعداد امتیاز و تاریخ را صحیح وارد کنید."); return; }
+            if(editId>=0) {
+                if(db.changeEmergency(editId,name,n,day,note.getText().toString().trim(),false,pendingDocument!=null,removeDoc[0],pendingDocumentName,pendingDocument)) {
+                    pendingDocument=null; pendingDocumentName=null; toast("انتقال و پیوست ویرایش شد."); showEmergency();
+                } else toast("ویرایش انجام نشد.");
+                return;
+            }
             long id=db.addEmergency(name,n,day,note.getText().toString().trim());
             if(pendingDocument!=null) try { db.saveDocument("emergency",id,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("انتقال ثبت شد ولی ذخیره پیوست ناموفق بود."); }
             toast("انتقال امتیاز ثبت شد."); showEmergency();
