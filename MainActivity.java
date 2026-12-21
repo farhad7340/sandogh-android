@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(navy);
         getWindow().setNavigationBarColor(navy);
         db = new DatabaseHelper(this, fundFile());
+        ReminderReceiver.start(this);
         prefs = getSharedPreferences("sandogh_settings", MODE_PRIVATE);
         if (!fundRegistry().getBoolean("initial_name_set",false)) {
             // Existing installations must not be interrupted by onboarding after an update.
