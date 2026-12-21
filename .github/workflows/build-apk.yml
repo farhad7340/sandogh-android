@@ -162,7 +162,7 @@ jobs:
         run: |
           set -eux
           SDK_BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-126/sandogh-debug.apk -o /tmp/baseline.apk
+          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-159/sandogh-debug.apk -o /tmp/baseline.apk
           BASELINE_ID=$("$SDK_BUILD_TOOLS/aapt" dump badging /tmp/baseline.apk | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
           test -n "$BASELINE_ID"
           python3 - "$PROJECT_DIR/app" "$BASELINE_ID" <<'PY'
@@ -229,16 +229,30 @@ jobs:
           gradle -p "$PROJECT_DIR" assembleDebug
           cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" sandogh-debug.apk
 
-      - name: Compare APK signatures and versions with installed baseline
+      - name: Verify package identity, signing certificate, and version
         run: |
-          set -eux
+          set -euxo pipefail
           SDK_BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-126/sandogh-debug.apk -o /tmp/baseline.apk
-          for apk in /tmp/baseline.apk sandogh-debug.apk; do
-            echo "=== $apk ==="
-            "$SDK_BUILD_TOOLS/apksigner" verify --print-certs "$apk"
-            "$SDK_BUILD_TOOLS/aapt" dump badging "$apk" | head -n 3
-          done
+          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-159/sandogh-debug.apk -o /tmp/baseline.apk
+
+          BASELINE_ID=$("$SDK_BUILD_TOOLS/aapt" dump badging /tmp/baseline.apk | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+          NEW_ID=$("$SDK_BUILD_TOOLS/aapt" dump badging sandogh-debug.apk | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+          BASELINE_CERT=$("$SDK_BUILD_TOOLS/apksigner" verify --print-certs /tmp/baseline.apk 2>&1 | sed -n "s/.*Signer #1 certificate SHA-256 digest: //p" | head -n 1)
+          NEW_CERT=$("$SDK_BUILD_TOOLS/apksigner" verify --print-certs sandogh-debug.apk 2>&1 | sed -n "s/.*Signer #1 certificate SHA-256 digest: //p" | head -n 1)
+          BASELINE_VERSION=$("$SDK_BUILD_TOOLS/aapt" dump badging /tmp/baseline.apk | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
+          NEW_VERSION=$("$SDK_BUILD_TOOLS/aapt" dump badging sandogh-debug.apk | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
+
+          echo "Baseline package: $BASELINE_ID"
+          echo "New package: $NEW_ID"
+          echo "Baseline signing SHA-256: $BASELINE_CERT"
+          echo "New signing SHA-256: $NEW_CERT"
+          echo "Baseline versionCode: $BASELINE_VERSION"
+          echo "New versionCode: $NEW_VERSION"
+
+          test -n "$BASELINE_ID" && test "$NEW_ID" = "$BASELINE_ID"
+          test -n "$BASELINE_CERT" && test "$NEW_CERT" = "$BASELINE_CERT"
+          test -n "$BASELINE_VERSION" && test "$NEW_VERSION" -gt "$BASELINE_VERSION"
+          "$SDK_BUILD_TOOLS/apksigner" verify sandogh-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
