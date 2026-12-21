@@ -150,10 +150,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public long getCurrentContribution(long memberId) {
+        return getCurrentContribution(memberId,"9999/12/31");
+    }
+
+    public long getCurrentContribution(long memberId,String asOfDate) {
+        if(asOfDate==null || !asOfDate.matches("[0-9]{4}/[0-9]{2}/[0-9]{2}")) return 0;
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT amount_toman FROM contribution_rates WHERE member_id=? " +
+                "SELECT amount_toman FROM contribution_rates WHERE member_id=? AND effective_from<=? " +
                 "ORDER BY effective_from DESC,id DESC LIMIT 1",
-                new String[]{String.valueOf(memberId)})) {
+                new String[]{String.valueOf(memberId),asOfDate})) {
             return c.moveToFirst() ? c.getLong(0) : 0;
         }
     }
@@ -165,25 +170,45 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 new String[]{String.valueOf(memberId)});
     }
 
+    private boolean activeMemberExists(long memberId) {
+        try(Cursor c=getReadableDatabase().rawQuery(
+                "SELECT 1 FROM members WHERE id=? AND active=1 LIMIT 1",
+                new String[]{String.valueOf(memberId)})) {
+            return c.moveToFirst();
+        }
+    }
+
+    private boolean validDateShape(String date) {
+        return date!=null && date.matches("[0-9]{4}/(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])");
+    }
+
     public boolean addContributionRate(long memberId, long amountToman, String effectiveFrom) {
-        if (amountToman <= 0) return false;
-        SQLiteDatabase database = getWritableDatabase();
-        try (Cursor c = database.rawQuery(
+        if(amountToman<=0 || !validDateShape(effectiveFrom) || !activeMemberExists(memberId)) return false;
+        SQLiteDatabase database=getWritableDatabase();
+        try(Cursor member=database.rawQuery("SELECT joined_at FROM members WHERE id=?",
+                new String[]{String.valueOf(memberId)})) {
+            if(!member.moveToFirst()) return false;
+            String joinedAt=member.getString(0);
+            if(validDateShape(joinedAt) && effectiveFrom.compareTo(joinedAt)<0) return false;
+        }
+        try(Cursor c=database.rawQuery(
                 "SELECT effective_from FROM contribution_rates WHERE member_id=? " +
                 "ORDER BY effective_from DESC,id DESC LIMIT 1",
                 new String[]{String.valueOf(memberId)})) {
-            if (c.moveToFirst() && effectiveFrom.compareTo(c.getString(0)) < 0) return false;
+            if(c.moveToFirst() && effectiveFrom.compareTo(c.getString(0))<0) return false;
         }
-        ContentValues v = new ContentValues();
-        v.put("member_id", memberId);
-        v.put("amount_toman", amountToman);
-        v.put("effective_from", effectiveFrom);
-        v.put("created_at", now());
-        return database.insert("contribution_rates", null, v) != -1;
+        ContentValues v=new ContentValues();
+        v.put("member_id",memberId);
+        v.put("amount_toman",amountToman);
+        v.put("effective_from",effectiveFrom);
+        v.put("created_at",now());
+        return database.insert("contribution_rates",null,v)!=-1;
     }
 
     public long addLoan(long memberId, long principal, int count, int interval,
                         String date, int feePercent) {
+        if(memberId<=0 || principal<=0 || count<1 || count>1200 || interval<1 || interval>120
+                || feePercent<0 || feePercent>4 || !validDateShape(date) || !activeMemberExists(memberId)) return -1;
         ContentValues v = new ContentValues();
         String timestamp = now();
         v.put("member_id", memberId);
@@ -199,6 +224,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public long addTransaction(long memberId, String kind, String category,
                                long amount, String date, String note) {
+        if(memberId<=0 || amount<=0 || !validDateShape(date) || !activeMemberExists(memberId)
+                || !("دریافت".equals(kind) || "پرداخت".equals(kind))
+                || category==null || category.trim().isEmpty()) return -1;
         ContentValues v = new ContentValues();
         String timestamp = now();
         v.put("member_id", memberId);

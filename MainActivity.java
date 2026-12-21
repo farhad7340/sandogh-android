@@ -499,11 +499,18 @@ public class MainActivity extends Activity {
         @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
     }
 
+    private String todayPersianDate() {
+        String today=todayPersian();
+        int separator=today.lastIndexOf('|');
+        return toEnglishDigits((separator>=0?today.substring(separator+1):today).trim());
+    }
+
     private void showDashboard() {
         base("صفحه اصلی صندوق");
         body.setBackground(new DashboardWaves());
         root.getChildAt(0).setBackground(gradient(navy,accentDark,0));
         body.setPadding(dp(12),dp(10),dp(12),dp(20));
+
         LinearLayout brand=new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(Gravity.CENTER);
@@ -514,89 +521,101 @@ public class MainActivity extends Activity {
         if(logoId!=0) {
             android.widget.ImageView logo=new android.widget.ImageView(this);
             logo.setImageResource(logoId);
-            logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            logo.setBackground(panel(light,24)); logo.setClipToOutline(true);
-            logo.setPadding(0,0,0,0);
-            logo.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
-            logo.addOnLayoutChangeListener((v,l,t,rr,bb,ol,ot,orr,ob) -> {
-                android.graphics.drawable.Drawable d=logo.getDrawable();
-                if(d==null || d.getIntrinsicWidth()<=0 || d.getIntrinsicHeight()<=0) return;
-                float w=rr-l, h=bb-t, dw=d.getIntrinsicWidth(), dh=d.getIntrinsicHeight();
-                float scale=Math.max(w/dw,h/dh)*1.12f;
-                android.graphics.Matrix m=new android.graphics.Matrix();
-                m.setScale(scale,scale);
-                m.postTranslate((w-dw*scale)/2f,(h-dh*scale)/2f);
-                logo.setImageMatrix(m);
-            });
-            brand.addView(logo,new LinearLayout.LayoutParams(dp(98),dp(84)));
+            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            brand.addView(logo,new LinearLayout.LayoutParams(dp(82),dp(72)));
         }
-        TextView brandTitle=text("صندوق من",20,Color.WHITE,true);
+        TextView brandTitle=text("صندوق من",22,Color.WHITE,true);
         brandTitle.setGravity(Gravity.CENTER);
         brand.addView(brandTitle);
+        TextView subtitle=text(fundName(),13,0xffd8f8f6,false);
+        subtitle.setGravity(Gravity.CENTER);
+        brand.addView(subtitle);
         LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-1,-2);
-        brandParams.setMargins(dp(22),0,dp(22),0);
+        brandParams.setMargins(dp(18),0,dp(18),0);
         body.addView(brand,brandParams);
-        TextView date=text(todayPersian(),21,ink,true);
+
+        TextView date=text("امروز  |  "+todayPersianDate(),15,Color.WHITE,true);
         date.setGravity(Gravity.CENTER);
-        date.setBackground(panel(light,14));
-        date.setPadding(0,dp(6),0,dp(6));
+        date.setBackground(panel(mid,30));
         LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-1,-2);
-        dateParams.setMargins(0,dp(8),0,dp(8));
+        dateParams.setMargins(dp(12),dp(9),dp(12),dp(9));
         body.addView(date,dateParams);
-        long deposits=0, withdrawals=0, principal=0, received=0, paid=0;
-        long repayments=0, settlements=0, transactionCount=0, depositCount=0, repaymentCount=0, loanCount=0;
+
+        long deposits=0, withdrawals=0, principal=0, received=0, paid=0, repayments=0, loanCount=0;
         try(Cursor c=db.reportTransactions(-1)) {
             while(c.moveToNext()) {
-                transactionCount++;
                 long value=c.getLong(4);
                 boolean incoming="دریافت".equals(c.getString(2));
                 if(incoming) received+=value; else paid+=value;
-                if(incoming && "سهم عضویت ماهانه".equals(c.getString(3))) { deposits+=value; depositCount++; }
-                if(incoming && "پرداخت قسط تسهیلات".equals(c.getString(3))) { repayments+=value; repaymentCount++; }
+                if(incoming && "سهم عضویت ماهانه".equals(c.getString(3))) deposits+=value;
                 if(!incoming && "عودت مانده سهام عضویت".equals(c.getString(3))) withdrawals+=value;
-                if(!incoming && "تسویه کامل حساب عضو".equals(c.getString(3))) settlements+=value;
+                if(incoming && "پرداخت قسط تسهیلات".equals(c.getString(3))) repayments+=value;
             }
         }
         try(Cursor c=db.reportLoans(-1)) {
             while(c.moveToNext()) { principal+=c.getLong(2); loanCount++; }
         }
+        long balanceToman=(received-paid-principal)/10;
+
         LinearLayout summary=new LinearLayout(this);
         summary.setOrientation(LinearLayout.VERTICAL);
-        summary.setPadding(dp(10),dp(10),dp(10),dp(8));
+        summary.setPadding(dp(12),dp(10),dp(12),dp(12));
         summary.setBackground(surfaceCard(0xff244e70,0xff10263f,26));
         summary.setElevation(dp(4));
-        TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",21,Color.WHITE,true); summaryTitle.setGravity(Gravity.CENTER); summary.addView(summaryTitle);
-        TextView balance=text("مانده فعلی\n"+faNumber((received-paid-principal)/10)+" تومان",23,Color.WHITE,true);
-        balance.setBackground(gradient(blend(navy,teal,0.65f),teal,16));
-        balance.setPadding(dp(4),dp(6),dp(4),dp(6));
-        if(android.os.Build.VERSION.SDK_INT>=26) balance.setAutoSizeTextTypeUniformWithConfiguration(16,23,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        balance.setGravity(Gravity.CENTER); summary.addView(balance);
+        TextView summaryTitle=text("خلاصه لحظه‌ای صندوق",19,Color.WHITE,true);
+        summaryTitle.setGravity(Gravity.CENTER);
+        summary.addView(summaryTitle);
+        LinearLayout balanceRow=new LinearLayout(this);
+        balanceRow.setGravity(Gravity.CENTER_VERTICAL);
+        balanceRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        TextView balanceLabel=text("مانده فعلی صندوق",15,0xffe4ffff,true);
+        TextView balanceValue=text(faNumber(balanceToman)+" تومان",25,Color.WHITE,true);
+        balanceValue.setGravity(Gravity.CENTER);
+        balanceValue.setBackground(gradient(blend(navy,teal,0.65f),teal,16));
+        balanceValue.setPadding(dp(5),dp(8),dp(5),dp(8));
+        if(android.os.Build.VERSION.SDK_INT>=26)
+            balanceValue.setAutoSizeTextTypeUniformWithConfiguration(15,25,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        LinearLayout balanceText=new LinearLayout(this);
+        balanceText.setOrientation(LinearLayout.VERTICAL);
+        balanceText.setGravity(Gravity.CENTER);
+        balanceText.addView(balanceLabel);
+        balanceText.addView(balanceValue,new LinearLayout.LayoutParams(-1,-2));
+        balanceRow.addView(balanceText,new LinearLayout.LayoutParams(0,-2,1));
+        balanceRow.addView(new DashboardIcon(12),new LinearLayout.LayoutParams(dp(64),dp(64)));
+        summary.addView(balanceRow);
         LinearLayout.LayoutParams summaryParams=new LinearLayout.LayoutParams(-1,-2);
-        summaryParams.setMargins(dp(18),0,dp(18),0);
+        summaryParams.setMargins(dp(8),0,dp(8),dp(8));
         body.addView(summary,summaryParams);
+
         LinearLayout metrics=new LinearLayout(this);
         metrics.setOrientation(LinearLayout.VERTICAL);
-        metrics.setPadding(dp(16),dp(6),dp(16),dp(6));
+        metrics.setPadding(dp(8),dp(4),dp(8),dp(4));
         body.addView(metrics);
-        metricPair(metrics,"کل اندوخته اعضا",(deposits-withdrawals)/10,"جمع دریافتی‌ها",received/10);
-        metricPair(metrics,"جمع پرداختی‌ها",(paid+principal)/10,"اقساط وصول‌شده",repayments/10);
-        metricPair(metrics,"تعداد کل تسهیلات پرداختی",loanCount,"مجموع تسهیلات پرداختی",principal/10,false,true);
-        metricPair(metrics,"مجموع پرداختی‌ها جهت تسویه اعضا",settlements/10,"اقساط وصول نشده",Math.max(0,principal-repayments)/10);
-        long emergencyCount=0, emergencyTotal=0;
-        try(Cursor c=db.emergencyRecords()) { while(c.moveToNext()) { emergencyCount++; emergencyTotal+=c.getLong(1); } }
-        metricPair(metrics,"تعداد کل وام‌های اضطراری",emergencyCount,"مجموع وام‌های اضطراری پرداخت شده",emergencyTotal,false,true);
-        LinearLayout stats=new LinearLayout(this);
-        stats.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        body.addView(stats);
-        dashboardStat(stats,"اعضای فعال",faDigits(db.getMemberCount()),this::showMembers);
-        dashboardStat(stats,"تسهیلات فعال",faDigits(db.getActiveLoanCount()),this::showLoans);
-        body.addView(text("خدمات صندوق",20,Color.WHITE,true));
-        homeGrid(new String[]{"اعضا","ثبت عضو جدید","ثبت تراکنش","گردش تراکنش‌ها",
-            "ثبت تسهیلات","فهرست تسهیلات","تنظیمات","گزارش گیری",
-            "ثبت وام اضطراری"},
-            new String[]{"♟","＋","⇄","≡","٪","▣","⚙","▤","⇆"},
-            new Runnable[]{this::showMembers,this::showAddMember,this::showTransaction,this::showTransactions,
-                this::showLoan,this::showLoans,this::showSettings,this::showReports,this::showEmergency});
+        metricPair(metrics,"مانده خالص اندوخته اعضا",(deposits-withdrawals)/10,
+            "کل دریافت‌های صندوق",received/10);
+        metricPair(metrics,"کل پرداخت‌های صندوق",paid/10,
+            "اقساط وصول‌شده",repayments/10);
+        metricPair(metrics,"مجموع تسهیلات پرداختی",principal/10,
+            "تعداد کل تسهیلات پرداختی",loanCount,true,false);
+
+        TextView services=text("خدمات صندوق",19,Color.WHITE,true);
+        services.setGravity(Gravity.RIGHT);
+        body.addView(services);
+        homeGrid(new String[]{
+            "اعضای فعال\n("+faDigits(db.getMemberCount())+" نفر)",
+            "تسهیلات فعال\n("+faDigits(db.getActiveLoanCount())+" فقره)",
+            "موجودی صندوق\n("+faNumber(balanceToman)+")",
+            "سپرده‌ها","گزارش‌گیری","اعضا",
+            "تراکنش‌ها","محاسبات","تنظیمات",
+            "درباره ما","راهنما","خروج"
+        },
+        new String[]{"♟","٪","↗","▣","▤","♟","⇄","▦","⚙","i","؟","⇥"},
+        new Runnable[]{
+            this::showMembers,this::showLoans,this::showReports,
+            this::showSavings,this::showReports,this::showMembers,
+            this::showTransactions,this::showCalculator,this::showSettings,
+            this::showAbout,this::showHelp,this::confirmExit
+        });
     }
 
     private void metricPair(LinearLayout parent,String a,long av,String b,long bv) { metricPair(parent,a,av,b,bv,true); }
@@ -669,6 +688,26 @@ public class MainActivity extends Activity {
                     for(int j=0;j<8;j++){double a=j*Math.PI/4; line(c,22+(float)Math.cos(a)*10,22+(float)Math.sin(a)*10,22+(float)Math.cos(a)*14,22+(float)Math.sin(a)*14);} break;
                 case 7:
                     line(c,9,34,35,34); rect(c,12,23,17,31,1); rect(c,20,16,25,31,1); rect(c,28,9,33,31,1); break;
+                case 8:
+                    p.setColor(0xffffc857); p.setStyle(android.graphics.Paint.Style.FILL);
+                    c.drawOval(8,17,34,34,p); c.drawCircle(33,22,6,p);
+                    p.setColor(Color.WHITE); p.setStyle(android.graphics.Paint.Style.STROKE);
+                    circle(c,31,21,1); line(c,14,32,14,38); line(c,27,32,27,38); break;
+                case 9:
+                    rect(c,10,6,34,38,3); rect(c,14,10,30,17,1);
+                    for(int yy=22;yy<=32;yy+=5) for(int xx=17;xx<=27;xx+=5) circle(c,xx,yy,1); break;
+                case 10:
+                    circle(c,22,22,14); line(c,22,20,22,31); circle(c,22,14,1); break;
+                case 11:
+                    rect(c,8,8,25,36,2); line(c,18,22,38,22);
+                    line(c,31,15,38,22); line(c,31,29,38,22); break;
+                case 12:
+                    p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(0xffffc857);
+                    c.drawRoundRect(7,28,29,36,4,4,p); c.drawOval(7,24,29,32,p);
+                    c.drawRoundRect(13,18,35,26,4,4,p); c.drawOval(13,14,35,22,p);
+                    c.drawRoundRect(19,8,38,16,4,4,p); c.drawOval(19,4,38,12,p);
+                    p.setColor(0xff58c98b); p.setStrokeWidth(2.4f); p.setStyle(android.graphics.Paint.Style.STROKE);
+                    line(c,24,8,18,2); line(c,24,8,31,2); break;
                 default:
                     circle(c,22,22,13); line(c,22,13,22,23); line(c,22,23,28,26); break;
             }
@@ -735,6 +774,75 @@ public class MainActivity extends Activity {
         tile.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
         lp.setMargins(dp(4),dp(4),dp(4),dp(8)); parent.addView(tile,lp);
+    }
+
+    private void showSavings() {
+        base("سپرده‌های اعضا");
+        long total=0;
+        try(Cursor members=db.getMembers("")) {
+            while(members.moveToNext()) {
+                long id=members.getLong(0);
+                long[] info=savings(id);
+                total+=info[1];
+                String name=members.getString(2)+" "+members.getString(3);
+                body.addView(text(name+"\nنوبت‌های واریز سهم: "+faNumber(info[0])
+                    +"\nمانده اندوخته: "+faNumber(info[1])+" تومان"
+                    +(members.getInt(5)==1?"":"\nعضویت لغوشده"),15,ink,true));
+            }
+        }
+        body.addView(text("مجموع مانده اندوخته اعضا: "+faNumber(total)+" تومان",18,navy,true));
+        body.addView(button("بازگشت به داشبورد",this::showDashboard));
+    }
+
+    private void showCalculator() {
+        base("محاسبات تسهیلات");
+        body.addView(text("محاسبه کارمزد و مبلغ اقساط بر اساس تنظیم فعلی صندوق",15,ink,false));
+        EditText principal=field("مبلغ تسهیلات به تومان",InputType.TYPE_CLASS_NUMBER);
+        Spinner count=new Spinner(this);
+        setOptions(count,new String[]{"12","18","24","30","36","40","48"});
+        body.addView(text("تعداد اقساط",14,ink,true));
+        body.addView(count);
+        body.addView(button("محاسبه",()->{
+            long value=amount(principal);
+            int installments=Integer.parseInt(count.getSelectedItem().toString());
+            if(value<=0){toast("مبلغ تسهیلات را وارد کنید.");return;}
+            java.math.BigInteger p=java.math.BigInteger.valueOf(value);
+            java.math.BigInteger fee=p.multiply(java.math.BigInteger.valueOf(getFee()))
+                .divide(java.math.BigInteger.valueOf(100));
+            java.math.BigInteger net=p.subtract(fee);
+            java.math.BigInteger monthly=p.divide(java.math.BigInteger.valueOf(installments));
+            new AlertDialog.Builder(this).setTitle("نتیجه محاسبه")
+                .setMessage("مبلغ تسهیلات: "+faNumber(value)+" تومان"
+                    +"\nکارمزد ("+faNumber(getFee())+"٪): "+faNumber(fee.longValue())+" تومان"
+                    +"\nمبلغ خالص پس از کسر کارمزد: "+faNumber(net.longValue())+" تومان"
+                    +"\nتعداد اقساط: "+faNumber(installments)
+                    +"\nمبلغ تقریبی هر قسط بر مبنای اصل تسهیلات: "+faNumber(monthly.longValue())+" تومان")
+                .setPositiveButton("بستن",null).show();
+        }));
+    }
+
+    private void showAbout() {
+        new AlertDialog.Builder(this).setTitle("درباره صندوق من")
+            .setMessage(fundName()+"\nسامانه مدیریت صندوق مهر و همبستگی قشم"
+                +"\nنسخه اندروید با نگهداری آفلاین اطلاعات روی همین دستگاه.")
+            .setPositiveButton("بستن",null).show();
+    }
+
+    private void showHelp() {
+        new AlertDialog.Builder(this).setTitle("راهنمای استفاده")
+            .setMessage("۱. ابتدا اعضا را ثبت و اطلاعات هویتی آن‌ها را تکمیل کنید."
+                +"\n۲. سهم ماهانه هر عضو را در پرونده همان عضو تعیین کنید."
+                +"\n۳. دریافت‌ها، پرداخت‌ها و اقساط را از بخش تراکنش‌ها ثبت کنید."
+                +"\n۴. تسهیلات را از بخش ثبت تسهیلات ایجاد و وضعیت آن‌ها را پیگیری کنید."
+                +"\n۵. از بخش تنظیمات، مرتباً فایل پشتیبان تهیه کنید.")
+            .setPositiveButton("متوجه شدم",null).show();
+    }
+
+    private void confirmExit() {
+        new AlertDialog.Builder(this).setTitle("خروج از برنامه")
+            .setMessage("از برنامه صندوق خارج می‌شوید؟ اطلاعات ثبت‌شده حذف نخواهد شد.")
+            .setNegativeButton("ادامه کار",null)
+            .setPositiveButton("خروج",(d,w)->finish()).show();
     }
 
     private void changePin() {
@@ -848,7 +956,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     long remainingDebt = Math.max(0, activePrincipal - paidInstallments);
-                    long monthly = db.getCurrentContribution(id);
+                    long monthly = db.getCurrentContribution(id,todayPersianDate());
                     String name=c.getString(2)+" "+c.getString(3);
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
@@ -1082,11 +1190,9 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("انتخاب تاریخ شمسی (سال / ماه / روز)").setView(box)
                 .setNegativeButton("انصراف",null).setPositiveButton("تأیید",(dialog,w)->{
                     int year=1350+y.getSelectedItemPosition(), month=1+m.getSelectedItemPosition(), day=1+d.getSelectedItemPosition();
-                    int max=month<=6?31:month<=11?30:29;
-                    int[] leap={1,5,9,13,17,22,26,30};
-                    if(month==12) for(int x:leap) if((year-979)%33==x) max=30;
-                    if(day>max){toast("روز انتخاب‌شده برای این ماه معتبر نیست.");return;}
-                    e.setText(String.format(Locale.US,"%04d/%02d/%02d",year,month,day));
+                    String candidate=String.format(Locale.US,"%04d/%02d/%02d",year,month,day);
+                    if(!validDate(candidate)){toast("روز انتخاب‌شده برای این ماه معتبر نیست.");return;}
+                    e.setText(candidate);
                 }).show();
         });
     }
@@ -1131,7 +1237,7 @@ public class MainActivity extends Activity {
             body.addView(text("کد ملی: " + nationalId + "\nموبایل: " + mobile
                     + "\nتاریخ عضویت: " + joined, 15, ink, false));
         }
-        long current = db.getCurrentContribution(memberId);
+        long current = db.getCurrentContribution(memberId,todayPersianDate());
         body.addView(text("سهم ماهانه فعلی", 15, ink, true));
         body.addView(text(money(current) + " تومان", 25, teal, true));
         body.addView(text("سوابق تغییر مبلغ سهم", 18, navy, true));
@@ -1179,7 +1285,17 @@ public class MainActivity extends Activity {
     }
 
     private boolean validDate(String date) {
-        return date.matches("[0-9]{4}/(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])");
+        if(date==null || !date.matches("[0-9]{4}/(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])")) return false;
+        int year=Integer.parseInt(date.substring(0,4));
+        int month=Integer.parseInt(date.substring(5,7));
+        int day=Integer.parseInt(date.substring(8,10));
+        int max=month<=6?31:month<=11?30:29;
+        if(month==12) {
+            long span=Math.round((persianYearStart(year+1).getTimeInMillis()
+                -persianYearStart(year).getTimeInMillis())/86400000.0);
+            if(span>=366) max=30;
+        }
+        return day<=max;
     }
 
     private String money(long value) { return String.format(Locale.US, "%,d", value); }

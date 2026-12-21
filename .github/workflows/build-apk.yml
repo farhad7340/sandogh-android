@@ -176,6 +176,26 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Set monotonically increasing app version
+        env:
+          VERSION_CODE: \${{ github.run_number }}
+        run: |
+          set -eux
+          python3 - "$PROJECT_DIR/app/build.gradle" "$VERSION_CODE" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+          source, count = re.subn(
+              r'(\bversionCode\s*(?:=\s*)?)\d+',
+              lambda match: match.group(1) + sys.argv[2],
+              source,
+              count=1
+          )
+          if count != 1:
+              raise RuntimeError("Could not set a single Android versionCode")
+          path.write_text(source)
+          PY
+
       - name: Configure persistent signing explicitly
         run: |
           set -eux
