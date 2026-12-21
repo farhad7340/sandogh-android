@@ -2251,11 +2251,41 @@ public class MainActivity extends Activity {
             +android.text.TextUtils.htmlEncode(out.toString())+"</body></html>";
         web.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
     }
+    private int transactionFilter=0;
     private void showTransactions() {
-        base("فهرست تراکنش‌ها");
+        base("گردش تراکنش‌ها");
+        String[] filters={"همه تراکنش‌ها","سهم عضویت ماهانه","پرداخت قسط تسهیلات",
+            "پرداخت تسهیلات","تسویه کامل حساب عضو","عودت مانده سهام عضویت","سایر موارد"};
+        body.addView(text("دسته‌بندی تراکنش‌ها",16,ink,true));
+        Spinner filter=new Spinner(this); setOptions(filter,filters); filter.setSelection(transactionFilter); body.addView(filter);
+        filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id) {
+                if(pos!=transactionFilter){transactionFilter=pos;showTransactions();}
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+        });
+        if(transactionFilter==3) {
+            try(Cursor c=db.getLoans()) {
+                while(c.moveToNext()) {
+                    long id=c.getLong(0); String name=c.getString(1)+" "+c.getString(2);
+                    long principal=c.getLong(3); int count=c.getInt(4); String date=c.getString(5);
+                    body.addView(text(name+"\nپرداخت تسهیلات: "+money(principal/10)+" تومان\nتاریخ: "+date,15,ink,true));
+                    body.addView(button("ویرایش تسهیلات",()->editLoanRecord(id,name,principal,count,date)));
+                    body.addView(button("حذف تسهیلات",()->confirmDeleteLoan(id,name)));
+                }
+            }
+        }
         try (Cursor c = db.getTransactions()) {
-            if (c.getCount() == 0) body.addView(text("هنوز تراکنشی ثبت نشده است.", 15, ink, false));
+            int shown=0;
             while (c.moveToNext()) {
+                String category=c.getString(4);
+                if(transactionFilter==3) continue;
+                if(transactionFilter>0 && !(filters[transactionFilter].equals(category)
+                    || (transactionFilter==4 && "تسویه حساب کامل با عضو".equals(category))
+                    || (transactionFilter==5 && "عودت مانده اندوخته عضو".equals(category))
+                    || (transactionFilter==6 && !java.util.Arrays.asList(filters).contains(category)
+                        && !"تسویه حساب کامل با عضو".equals(category) && !"عودت مانده اندوخته عضو".equals(category)))) continue;
+                shown++;
                 String item = c.getString(1) + " " + c.getString(2)
                         + "\nنوع: " + c.getString(3) + " | " + c.getString(4)
                         + "\nمبلغ: " + money(c.getLong(5) / 10) + " تومان"
@@ -2279,6 +2309,7 @@ public class MainActivity extends Activity {
                     }
                 }
             }
+            if(shown==0 && transactionFilter!=3) body.addView(text("تراکنشی در این دسته وجود ندارد.",15,ink,false));
         }
         body.addView(button("＋ ثبت تراکنش جدید", this::showTransaction));
         body.addView(button("بازگشت به داشبورد", this::showDashboard));
