@@ -1840,14 +1840,19 @@ public class MainActivity extends Activity {
         form.setPadding(24,12,24,8);
         EditText p=new EditText(this); p.setHint("مبلغ به تومان"); p.setInputType(InputType.TYPE_CLASS_NUMBER);
         p.setText(String.valueOf(principal/10)); form.addView(p);
-        EditText n=new EditText(this); n.setHint("تعداد اقساط"); n.setInputType(InputType.TYPE_CLASS_NUMBER);
-        n.setText(String.valueOf(count)); form.addView(n);
-        EditText dt=new EditText(this); dt.setHint("تاریخ پرداخت سال/ماه/روز"); dt.setText(date); form.addView(dt);
+        TextView countLabel=text("تعداد اقساط",14,ink,true); form.addView(countLabel);
+        Spinner n=new Spinner(this);
+        ArrayList<String> counts=new ArrayList<>();
+        for(String item:new String[]{"12","18","24","30","36","40","48"}) counts.add(item);
+        if(!counts.contains(String.valueOf(count))) counts.add(String.valueOf(count));
+        setOptions(n,counts.toArray(new String[0])); n.setSelection(counts.indexOf(String.valueOf(count))); form.addView(n);
+        EditText dt=new EditText(this); dt.setHint("تاریخ پرداخت سال/ماه/روز"); dt.setSingleLine(true);
+        dt.setText(date); datePicker(dt); form.addView(dt);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("ویرایش تسهیلات "+name)
             .setView(form).setNegativeButton("انصراف",null).setPositiveButton("ذخیره",null).create();
         dialog.setOnShowListener(x -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             long val=amount(p); int num;
-            try { num=Integer.parseInt(toEnglishDigits(n.getText().toString().trim())); }
+            try { num=Integer.parseInt(n.getSelectedItem().toString()); }
             catch(Exception e) { toast("تعداد اقساط معتبر نیست."); return; }
             String day=toEnglishDigits(dt.getText().toString().trim());
             long rial=tomanToRial(val);
