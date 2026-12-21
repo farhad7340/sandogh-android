@@ -178,7 +178,7 @@ jobs:
 
       - name: Set monotonically increasing app version
         env:
-          VERSION_CODE: \${{ github.run_number }}
+          VERSION_CODE: ${{ github.run_number }}
         run: |
           set -eux
           python3 - "$PROJECT_DIR/app/build.gradle" "$VERSION_CODE" <<'PY'
