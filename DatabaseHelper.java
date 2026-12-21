@@ -260,6 +260,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         try { return getWritableDatabase().update("members",v,"id=?",new String[]{String.valueOf(id)})==1; }
         catch(android.database.sqlite.SQLiteException e) { return false; }
     }
+    public boolean updateMemberProfile(long id,String national,String first,String last,String mobile,String joined) {
+        ContentValues v=new ContentValues();
+        v.put("national_id",national); v.put("first_name",first); v.put("last_name",last);
+        v.put("mobile",mobile); v.put("joined_at",joined); v.put("updated_at",now());
+        try { return getWritableDatabase().update("members",v,"id=?",new String[]{String.valueOf(id)})==1; }
+        catch(android.database.sqlite.SQLiteException e) { return false; }
+    }
     public boolean setMemberActive(long id,boolean active) {
         ContentValues v=new ContentValues(); v.put("active",active?1:0); v.put("updated_at",now());
         return getWritableDatabase().update("members",v,"id=?",new String[]{String.valueOf(id)})==1;
