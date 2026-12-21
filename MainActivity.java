@@ -353,7 +353,7 @@ public class MainActivity extends Activity {
         LinearLayout drawer=new LinearLayout(this);
         drawer.setOrientation(LinearLayout.VERTICAL);
         drawer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        drawer.setBackgroundColor(Color.WHITE);
+        drawer.setBackground(gradient(0xff08182d,0xff102b46,0));
         LinearLayout top=new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setGravity(Gravity.CENTER);
@@ -406,20 +406,20 @@ public class MainActivity extends Activity {
         TextView icon=text(symbol,23,mid,true);
         icon.setGravity(Gravity.CENTER);
         row.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        TextView name=text(label,17,ink,false);
+        TextView name=text(label,17,Color.WHITE,true);
         name.setPadding(dp(10),0,dp(4),0);
         row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         row.setOnClickListener(v->{ if(drawerWindow!=null) drawerWindow.dismiss(); action.run(); });
         parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
         View line=new View(this);
-        line.setBackgroundColor(Color.rgb(232,237,240));
+        line.setBackgroundColor(0xff24516a);
         parent.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
     }
     private void card(String title, String value) {
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(18),dp(12),dp(18),dp(12)); c.setBackground(panel(Color.WHITE,18));
+        c.setPadding(dp(18),dp(12),dp(18),dp(12)); c.setBackground(surfaceCard(0xff183b59,0xff0b2038,20));
         c.setElevation(dp(2));
-        c.addView(text(title,15,ink,false)); c.addView(text(value,26,mid,true));
+        c.addView(text(title,15,0xffd9f7ff,true)); c.addView(text(value,26,0xff42e2df,true));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
         lp.setMargins(0,0,0,dp(12)); body.addView(c,lp);
     }
@@ -427,8 +427,8 @@ public class MainActivity extends Activity {
         LinearLayout tile=new LinearLayout(this);
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(12),dp(10),dp(12),dp(10));
-        android.graphics.drawable.GradientDrawable bg=panel(pale,18);
-        bg.setStroke(dp(1),light);
+        android.graphics.drawable.GradientDrawable bg=surfaceCard(0xff173a58,0xff0a2038,18);
+        bg.setStroke(dp(1),0xff2bcbd0);
         tile.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2200A8A8),bg,null));
         tile.setElevation(dp(2));
         String symbol="‹"; int color=mid;
@@ -441,7 +441,7 @@ public class MainActivity extends Activity {
         TextView icon=text(symbol,25,Color.WHITE,true);
         icon.setGravity(Gravity.CENTER); icon.setBackground(panel(color,14));
         tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        TextView name=text(label,17,navy,true); name.setPadding(dp(12),0,dp(8),0);
+        TextView name=text(label,17,Color.WHITE,true); name.setPadding(dp(12),0,dp(8),0);
         tile.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         tile.setOnClickListener(v->action.run());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
@@ -632,10 +632,10 @@ public class MainActivity extends Activity {
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
             tile.setPadding(dp(2),dp(3),dp(2),dp(3));
-            tile.setBackground(surfaceCard(0xfff0ffff,0xffc7e9ef,20));
+            tile.setBackground(surfaceCard(0xff173b59,0xff0b2139,20));
             tile.setElevation(dp(5));
-            TextView ml=text(labels[i],14,0xff173953,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
-            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,0xff00798a,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
+            TextView ml=text(labels[i],14,0xffe4fbff,true); ml.setGravity(Gravity.CENTER); ml.setSingleLine(false); ml.setMinHeight(dp(40)); if(android.os.Build.VERSION.SDK_INT>=26) ml.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP); tile.addView(ml,new LinearLayout.LayoutParams(-1,-2));
+            TextView mv=text(faNumber(values[i])+((i==0?moneyA:moneyB)?" تومان":""),20,0xff42e2df,true); mv.setGravity(Gravity.CENTER); tile.addView(mv,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(90),1);
             lp.setMargins(dp(5),dp(3),dp(5),dp(3)); row.addView(tile,lp);
         }
@@ -730,13 +730,13 @@ public class MainActivity extends Activity {
             tile.setPadding(dp(2),dp(4),dp(2),dp(4));
             tile.setMinimumHeight(dp(78));
             if(i<labels.length) {
-                tile.setBackground(surfaceCard(0xffefffff,0xffc7e9ef,22));
+                tile.setBackground(surfaceCard(0xff173b59,0xff0a2038,22));
                 tile.setElevation(dp(6));
                 int[] colors={mid,teal,accentDark,mid,teal,accentDark};
                 View icon=new DashboardIcon(i);
                 icon.setBackground(accentPill());
                 tile.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));
-                TextView name=text(labels[i],12,0xff173953,true);
+                TextView name=text(labels[i],12,0xffe9ffff,true);
                 name.setGravity(Gravity.CENTER);
                 name.setPadding(0,dp(5),0,0);
                 tile.addView(name);
@@ -766,7 +766,7 @@ public class MainActivity extends Activity {
     private void dashboardStat(LinearLayout parent,String label,String value,Runnable action) {
         LinearLayout tile=new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(surfaceCard(0xffefffff,0xffc7e9ef,22));
+        tile.setBackground(surfaceCard(0xff173b59,0xff0a2038,22));
         tile.setPadding(dp(12),dp(12),dp(12),dp(12));
         tile.setElevation(dp(2));
         TextView sl=text(label,14,0xff173953,true); sl.setGravity(Gravity.CENTER); tile.addView(sl);
