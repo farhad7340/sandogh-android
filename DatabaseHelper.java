@@ -337,4 +337,23 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         } catch(android.database.sqlite.SQLiteException e) { return false; }
         finally { d.endTransaction(); }
     }
+
+    public boolean changeEmergency(long id,String recipient,long points,String date,String note,boolean delete,boolean replace,boolean remove,String filename,byte[] data) {
+        if(!delete && (recipient==null || recipient.trim().isEmpty() || points<=0 || !validDateShape(date))) return false;
+        SQLiteDatabase d=getWritableDatabase(); String[] args={String.valueOf(id)};
+        d.beginTransaction();
+        try {
+            if(delete) {
+                d.delete("documents","type=? AND record_id=?",new String[]{"emergency",String.valueOf(id)});
+                if(d.delete("emergency_points","id=?",args)!=1) return false;
+            } else {
+                ContentValues v=new ContentValues(); v.put("recipient",recipient); v.put("points",points); v.put("happened_at",date); v.put("note",note);
+                if(d.update("emergency_points",v,"id=?",args)!=1) return false;
+                if(remove || replace) d.delete("documents","type=? AND record_id=?",new String[]{"emergency",String.valueOf(id)});
+                if(replace) saveDocument("emergency",id,filename,data);
+            }
+            d.setTransactionSuccessful(); return true;
+        } catch(android.database.sqlite.SQLiteException e) { return false; }
+        finally { d.endTransaction(); }
+    }
 }
