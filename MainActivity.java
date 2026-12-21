@@ -1719,9 +1719,11 @@ public class MainActivity extends Activity {
         startActivityForResult(i,43);
     }
     private void showTransaction() { showTransaction(-1, false); }
-    private void showTransaction(long preset, boolean withdrawal) {
+    private void showTransaction(long preset, boolean withdrawal) { transactionForm(preset,withdrawal,-1); }
+    private void transactionForm(long preset, boolean withdrawal,long editId) {
         pendingReceipt=null; pendingReceiptName=null;
-        base(preset>=0 ? (withdrawal?"ثبت برداشت از سپرده":"ثبت واریز به سپرده") : "ثبت تراکنش");
+        final boolean[] removeReceipt={false};
+        base(editId>=0?"ویرایش تراکنش":preset>=0 ? (withdrawal?"ثبت برداشت از سپرده":"ثبت واریز به سپرده") : "ثبت تراکنش");
         body.addView(text(preset>=0 ? (withdrawal?"برداشت از سپرده عضو":"واریز سهم عضویت ماهانه") : "ثبت دریافت یا پرداخت", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
@@ -1798,7 +1800,26 @@ public class MainActivity extends Activity {
         EditText date = field("تاریخ تراکنش (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
         EditText note = field("توضیحات (اختیاری)", InputType.TYPE_CLASS_TEXT);
         receiptLabel=text("رسیدی انتخاب نشده",14,ink,false); body.addView(receiptLabel);
-        body.addView(button("پیوست رسید پرداخت",this::chooseReceipt));
+        if(editId>=0) {
+            try(Cursor c=db.transactionForEdit(editId)) {
+                if(!c.moveToFirst()){toast("تراکنش پیدا نشد.");showTransactions();return;}
+                selectMember(member,c.getLong(0));
+                kind.setSelection("پرداخت".equals(c.getString(1))?1:0);
+                String cat=c.getString(2); int ix=0;
+                for(int i=0;i<categories.length;i++) if(categories[i].equals(cat)) ix=i;
+                if("تسویه کامل حساب عضو".equals(cat)) ix=2;
+                if("عودت مانده سهام عضویت".equals(cat)) ix=3;
+                category.setSelection(ix); date.setText(c.getString(4)); note.setText(c.getString(5));
+                final long original=c.getLong(3)/10;
+                value.post(()->value.setText(String.valueOf(original)));
+            }
+            try(Cursor c=db.receipt(editId)) { if(c.moveToFirst()) receiptLabel.setText("رسید فعلی: "+c.getString(0)); }
+            body.addView(button("حذف رسید فعلی",()->{
+                pendingReceipt=null; pendingReceiptName=null; removeReceipt[0]=true;
+                receiptLabel.setText("رسید در زمان ذخیره حذف می‌شود.");
+            }));
+        }
+        body.addView(button("انتخاب یا جایگزینی رسید پرداخت",()->{removeReceipt[0]=false;chooseReceipt();}));
         body.addView(button("ذخیره تراکنش", () -> {
             long memberId = member.selectedId();
             long rial = tomanToRial(amount(value));
@@ -1807,6 +1828,13 @@ public class MainActivity extends Activity {
             if (memberId < 0) { toast("ابتدا عضو را انتخاب کنید."); return; }
             if (rial <= 0) { toast("مبلغ تراکنش معتبر نیست."); return; }
             if (!validDate(happenedAt)) { toast("تاریخ تراکنش را صحیح وارد کنید."); return; }
+            if(editId>=0) {
+                String cat=category.getSelectedItemPosition()==2?"تسویه کامل حساب عضو":category.getSelectedItemPosition()==3?"عودت مانده سهام عضویت":category.getSelectedItem().toString();
+                if(db.editTransaction(editId,memberId,kind.getSelectedItem().toString(),cat,rial,happenedAt,description,false,pendingReceipt!=null,removeReceipt[0],pendingReceiptName,pendingReceipt)) {
+                    pendingReceipt=null; pendingReceiptName=null; toast("تراکنش و رسید ویرایش شد."); showTransactions();
+                } else toast("ویرایش انجام نشد.");
+                return;
+            }
             long result = db.addTransaction(memberId, kind.getSelectedItem().toString(),
                     (category.getSelectedItemPosition()==2?"تسویه کامل حساب عضو":category.getSelectedItemPosition()==3?"عودت مانده سهام عضویت":category.getSelectedItem().toString()), rial, happenedAt, description);
             if (result != -1) {
@@ -2211,6 +2239,13 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.setMargins(0, 8, 0, 8); body.addView(view, lp);
                 long tid=c.getLong(0);
+                body.addView(button("ویرایش تراکنش و رسید",()->transactionForm(-1,false,tid)));
+                body.addView(button("حذف تراکنش",()->new AlertDialog.Builder(this).setTitle("حذف تراکنش")
+                    .setMessage("تراکنش و رسید آن برای همیشه حذف شود؟").setNegativeButton("انصراف",null)
+                    .setPositiveButton("حذف",(d,w)->{
+                        if(db.editTransaction(tid,0,"","",0,"","",true,false,false,null,null)){toast("تراکنش حذف شد.");showTransactions();}
+                        else toast("حذف انجام نشد.");
+                    }).show()));
                 try(Cursor receipt=db.receipt(tid)) {
                     if(receipt.moveToFirst()) {
                         String filename=receipt.getString(0);
