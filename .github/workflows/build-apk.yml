@@ -176,7 +176,7 @@ jobs:
           if len(files)!=1: raise RuntimeError('Cannot identify app Gradle file')
           p=files[0]
           source=p.read_text()
-          pattern=r"""(applicationId\\s*(?:=\\s*)?["'])[^"']+(["'])"""
+          pattern=r"""(applicationId\s*(?:=\s*)?["'])[^"']+(["'])"""
           source,n=re.subn(pattern,lambda m:m.group(1)+app_id+m.group(2),source,count=1)
           if n!=1: raise RuntimeError('Cannot safely set baseline applicationId')
           p.write_text(source)
