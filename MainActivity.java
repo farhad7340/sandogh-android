@@ -2221,8 +2221,8 @@ public class MainActivity extends Activity {
         try(Cursor c=db.emergencyRecords()) {
             while(c.moveToNext()) {
                 count++; total+=c.getLong(1);
-                TextView t=text(c.getString(0)+"\\nمبلغ وام اضطراری (تومان): "+faNumber(c.getLong(1))+
-                    "\\nتاریخ: "+c.getString(2)+"\\nیادداشت: "+c.getString(3),16,ink,false);
+                TextView t=text(c.getString(0)+"\nمبلغ وام اضطراری (تومان): "+faNumber(c.getLong(1))+
+                    "\nتاریخ: "+c.getString(2)+"\nیادداشت: "+c.getString(3),16,ink,false);
                 t.setBackground(panel(Color.WHITE,12));
                 long id=c.getLong(4);
                 String recipient=c.getString(0);
