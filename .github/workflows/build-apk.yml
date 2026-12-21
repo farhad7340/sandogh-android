@@ -161,7 +161,7 @@ jobs:
           chmod 600 "$HOME/.android/debug.keystore"
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
 
-      - name: Set separate application ID for safe migration
+      - name: Preserve original application ID
         run: |
           set -eux
           python3 - <<'PY'
@@ -169,12 +169,12 @@ jobs:
           root=pathlib.Path(os.environ['PROJECT_DIR'])/'app'
           files=[p for p in (root/'build.gradle',root/'build.gradle.kts') if p.exists()]
           if len(files)!=1: raise RuntimeError('Cannot identify app Gradle file')
-          p=files[0]
-          s=p.read_text()
-          pattern = r"""(applicationId\s*(?:=\s*)?["'])[^"']+(["'])"""
-          s,n=re.subn(pattern, lambda m: m.group(1)+'ir.sandogh.manager.migration3'+m.group(2),s)
-          if n!=1: raise RuntimeError('Cannot safely set applicationId')
-          p.write_text(s)
+          source=files[0].read_text()
+          match=re.search(r"""applicationId\\s*(?:=\\s*)?["']([^"']+)["']""",source)
+          if not match: raise RuntimeError('Original applicationId is missing')
+          print('Using original applicationId:',match.group(1))
+          if match.group(1) != 'ir.sandogh.manager':
+              raise RuntimeError('Unexpected applicationId; refusing to build a separate app')
           PY
 
       - name: Set monotonically increasing app version
