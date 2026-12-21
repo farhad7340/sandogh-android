@@ -165,7 +165,7 @@ jobs:
         run: |
           set -eux
           SDK_BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-74/sandogh-debug.apk -o /tmp/baseline.apk
+          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-126/sandogh-debug.apk -o /tmp/baseline.apk
           BASELINE_ID=$("$SDK_BUILD_TOOLS/aapt" dump badging /tmp/baseline.apk | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
           test -n "$BASELINE_ID"
           python3 - "$PROJECT_DIR/app" "$BASELINE_ID" <<'PY'
@@ -236,7 +236,7 @@ jobs:
         run: |
           set -eux
           SDK_BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-74/sandogh-debug.apk -o /tmp/baseline.apk
+          curl -fL --retry 3 https://github.com/farhad7340/sandogh-android/releases/download/apk-build-126/sandogh-debug.apk -o /tmp/baseline.apk
           for apk in /tmp/baseline.apk sandogh-debug.apk; do
             echo "=== $apk ==="
             "$SDK_BUILD_TOOLS/apksigner" verify --print-certs "$apk"
