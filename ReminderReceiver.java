@@ -65,10 +65,10 @@ public class ReminderReceiver extends BroadcastReceiver {
         String name=reg.getString("name_"+file,"صندوق مهر و همبستگی قشم");
         DatabaseHelper db=new DatabaseHelper(c,file);
         try {
-            if(today[2]==24) try(Cursor cur=db.getReadableDatabase().rawQuery("SELECT id,mobile FROM members WHERE active=1",null)){
+            if(today[2]==24) try(Cursor cur=db.getReadableDatabase().rawQuery("SELECT id,mobile,first_name,last_name FROM members WHERE active=1",null)){
                 while(cur.moveToNext()) notifySms(c,"monthly:"+file+":"+cur.getLong(0),cur.getString(1),"عضو محترم "+name+"\n\n"+MONTH);
             }
-            try(Cursor members=db.getReadableDatabase().rawQuery("SELECT id,mobile FROM members WHERE active=1",null)){
+            try(Cursor members=db.getReadableDatabase().rawQuery("SELECT id,mobile,first_name,last_name FROM members WHERE active=1",null)){
                 while(members.moveToNext()){
                     long id=members.getLong(0),paid=0;
                     try(Cursor tx=db.getReadableDatabase().rawQuery("SELECT COALESCE(SUM(amount_rial),0) FROM transactions WHERE member_id=? AND kind='دریافت' AND category='پرداخت قسط تسهیلات' AND status='ACTIVE'",new String[]{""+id})){if(tx.moveToFirst())paid=tx.getLong(0);}
