@@ -216,8 +216,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             return c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : -1;
         }
     }
+    // Repayments are recorded per member; allocate principal to oldest loans first.
+    private String guaranteeStatusSql() {
+        return "CASE WHEN l.status<>'ACTIVE' THEN l.status WHEN " +
+            "COALESCE((SELECT SUM(t.amount_rial) FROM transactions t WHERE t.member_id=l.member_id AND t.kind='دریافت' AND t.category='پرداخت قسط تسهیلات' AND t.status='ACTIVE'),0) >= " +
+            "l.principal_rial+COALESCE((SELECT SUM(p.principal_rial) FROM loans p WHERE p.member_id=l.member_id AND (p.paid_at<l.paid_at OR (p.paid_at=l.paid_at AND p.id<l.id))),0) THEN 'SETTLED' ELSE 'ACTIVE' END";
+    }
     public int guaranteeCount(long member,long exclude) {
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM loans WHERE guarantor_id=? AND status='ACTIVE' AND id<>?",new String[]{String.valueOf(member),String.valueOf(exclude)})) {
+        String sql="SELECT COUNT(*) FROM loans l WHERE l.guarantor_id=? AND l.id<>? AND ("+guaranteeStatusSql()+")='ACTIVE'";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{String.valueOf(member),String.valueOf(exclude)})) {
             return c.moveToFirst()?c.getInt(0):0;
         }
     }
@@ -247,7 +254,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         } finally { d.endTransaction(); }
     }
     public Cursor guaranteeReport(long member) {
-        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,m.national_id,l.status,l.paid_at,l.principal_rial FROM loans l JOIN members m ON m.id=l.member_id WHERE l.guarantor_id=? ORDER BY l.paid_at DESC,l.id DESC",new String[]{String.valueOf(member)});
+        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,m.national_id,"+guaranteeStatusSql()+",l.paid_at,l.principal_rial FROM loans l JOIN members m ON m.id=l.member_id WHERE l.guarantor_id=? ORDER BY l.paid_at DESC,l.id DESC",new String[]{String.valueOf(member)});
     }
     public long addLoan(long memberId, long principal, int count, int interval,
                         String date, int feePercent) {
