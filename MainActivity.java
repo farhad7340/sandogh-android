@@ -1618,6 +1618,10 @@ public class MainActivity extends Activity {
                 return;
             }
             long result = db.addGuaranteedLoan(memberId, principalRial, installments, months, paidAt, feeChoice.getSelectedItemPosition(),guarantorId);
+            if (result == -2) {
+                toast("مبلغ تسهیلات درخواستی بیشتر از موجودی صندوق است. امکان ثبت وجود ندارد.");
+                return;
+            }
             if (result != -1) { if(pendingDocument!=null) { try { db.saveDocument("loan",result,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("وام ثبت شد ولی ذخیره پیوست ناموفق بود."); } } toast("تسهیلات با موفقیت ثبت شد."); showLoans(); }
             else toast("ثبت تسهیلات انجام نشد.");
         }));

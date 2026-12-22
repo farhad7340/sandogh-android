@@ -235,6 +235,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
         try {
             if(!validGuarantor(guarantor,member,-1)) return -1;
+            // Match the dashboard's fund balance: all receipts minus all payments and all loan principals.
+            long available;
+            try(Cursor c=d.rawQuery(
+                    "SELECT COALESCE((SELECT SUM(CASE WHEN kind='دریافت' THEN amount_rial ELSE -amount_rial END) FROM transactions),0)" +
+                    "-COALESCE((SELECT SUM(principal_rial) FROM loans),0)",null)) {
+                available=c.moveToFirst()?c.getLong(0):0;
+            }
+            if(principal>available) return -2;
             long id=addLoan(member,principal,count,interval,date,fee);
             if(id<0) return -1;
             ContentValues v=new ContentValues(); v.put("guarantor_id",guarantor);
