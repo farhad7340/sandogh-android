@@ -1144,8 +1144,23 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence s, int st, int before, int count) { refresh.run(); }
             public void afterTextChanged(Editable e) {}
         });
-        body.addView(button("＋ افزودن عضو", this::showAddMember));
         refresh.run();
+        body.setPadding(dp(14),dp(14),dp(14),dp(100));
+        android.view.View scroll=root.getChildAt(1);
+        root.removeView(scroll);
+        android.widget.FrameLayout page=new android.widget.FrameLayout(this);
+        root.addView(page,new LinearLayout.LayoutParams(-1,0,1));
+        page.addView(scroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        TextView fab=text("＋",30,Color.WHITE,true);
+        fab.setGravity(Gravity.CENTER);
+        fab.setContentDescription("افزودن عضو جدید");
+        fab.setBackground(gradient(0xff08a9b8,0xff075f8c,40));
+        fab.setElevation(dp(9));
+        fab.setOnClickListener(v->showAddMember());
+        android.widget.FrameLayout.LayoutParams fabParams=new android.widget.FrameLayout.LayoutParams(
+            dp(58),dp(58),Gravity.BOTTOM|Gravity.RIGHT);
+        fabParams.setMargins(0,0,dp(20),dp(20));
+        page.addView(fab,fabParams);
     }
 
     private void selectMember(MemberSelection selection,long id) {
