@@ -1536,6 +1536,10 @@ public class MainActivity extends Activity {
         body.addView(text("مشخصات تسهیلات", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
+        body.addView(text("انتخاب ضامن از اعضای صندوق",14,ink,true));
+        MemberSelection guarantor = memberPicker(true);
+        guarantor.input.setHint("نام یا کد ملی ضامن را جستجو و انتخاب کنید");
+        if(editId>=0) { long g=db.loanGuarantor(editId); if(g>0) selectMember(guarantor,g); }
         EditText principal = field("مبلغ تسهیلات به تومان", InputType.TYPE_CLASS_NUMBER);
         TextView eligibility=text("ابتدا عضو را انتخاب کنید.",16,ink,true);
         body.addView(eligibility);
@@ -1590,6 +1594,10 @@ public class MainActivity extends Activity {
         body.addView(button("انتخاب یا جایگزینی پیوست درخواست تسهیلات",()->{removeLoanDoc[0]=false;chooseDocument();}));
         body.addView(button("ثبت تسهیلات", () -> {
             long memberId = member.selectedId();
+            long guarantorId=guarantor.selectedId();
+            if(guarantorId<0) { toast("لطفاً ضامن را از اعضای صندوق انتخاب کنید."); return; }
+            if(guarantorId==memberId) { toast("عضو نمی‌تواند ضامن خودش باشد."); return; }
+            if(db.guaranteeCount(guarantorId,editId)>=3) { new AlertDialog.Builder(this).setTitle("محدودیت ضمانت").setMessage("این عضو به سقف مجاز ۳ ضمانت فعال رسیده است. لطفاً ضامن دیگری انتخاب کنید.").setPositiveButton("متوجه شدم",null).show(); return; }
             long principalToman = amount(principal);
             long principalRial = tomanToRial(principalToman);
             int installments = Integer.parseInt(count.getSelectedItem().toString()), months = 1;
@@ -1604,12 +1612,12 @@ public class MainActivity extends Activity {
             }
             if (!validDate(paidAt)) { toast("تاریخ پرداخت را صحیح وارد کنید."); return; }
             if(editId>=0) {
-                if(db.editLoanWithDocument(editId,principalRial,installments,paidAt,feeChoice.getSelectedItemPosition(),pendingDocument!=null,removeLoanDoc[0],pendingDocumentName,pendingDocument)) {
+                if(db.editGuaranteedLoan(editId,principalRial,installments,paidAt,feeChoice.getSelectedItemPosition(),pendingDocument!=null,removeLoanDoc[0],pendingDocumentName,pendingDocument,guarantorId)) {
                     pendingDocument=null; pendingDocumentName=null; toast("تسهیلات ویرایش شد."); showLoans();
                 } else loanChangeFailed();
                 return;
             }
-            long result = db.addLoan(memberId, principalRial, installments, months, paidAt, feeChoice.getSelectedItemPosition());
+            long result = db.addGuaranteedLoan(memberId, principalRial, installments, months, paidAt, feeChoice.getSelectedItemPosition(),guarantorId);
             if (result != -1) { if(pendingDocument!=null) { try { db.saveDocument("loan",result,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("وام ثبت شد ولی ذخیره پیوست ناموفق بود."); } } toast("تسهیلات با موفقیت ثبت شد."); showLoans(); }
             else toast("ثبت تسهیلات انجام نشد.");
         }));
@@ -2015,12 +2023,38 @@ public class MainActivity extends Activity {
         body.addView(reportCategory);
         body.addView(button("ارسال آمار کلی صندوق با پیامک", this::smsFundSummary));
         body.addView(button("چاپ آمار کلی صندوق",()->printSummary()));
+        body.addView(button("گزارش ضمانت‌ها",()->showGuarantees()));
         body.addView(button("گزارش کلی",()->report(-1,false)));
         body.addView(button("گزارش عضو",()->{
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,false);
         }));
         body.addView(button("ارسال گزارش عضو با پیامک",()->{
             long id=member.selectedId(); if(id<0) toast("عضو را انتخاب کنید."); else report(id,true);
+        }));
+    }
+    private void showGuarantees() {
+        base("گزارش ضمانت‌ها");
+        body.addView(text("عضو ضامن را انتخاب کنید",16,ink,true));
+        MemberSelection g=memberPicker(true);
+        body.addView(button("نمایش گزارش ضمانت",()->{
+            long id=g.selectedId();
+            if(id<0) { toast("ضامن را از فهرست انتخاب کنید."); return; }
+            int active=0, settled=0, other=0;
+            StringBuilder details=new StringBuilder();
+            try(Cursor c=db.guaranteeReport(id)) {
+                while(c.moveToNext()) {
+                    String status=c.getString(3);
+                    boolean open="ACTIVE".equals(status), closed="SETTLED".equals(status);
+                    if(open) active++; else if(closed) settled++; else other++;
+                    details.append("\\n").append(c.getString(0)).append(" ").append(c.getString(1))
+                        .append(" | کد ملی: ").append(c.getString(2)).append(" | ")
+                        .append(open?"فعال":closed?"تسویه‌شده":status).append(" | ").append(c.getString(4)).append("\\n");
+                }
+            }
+            String name=g.input.getText().toString();
+            new AlertDialog.Builder(this).setTitle("گزارش ضمانت‌ها")
+                .setMessage(name+"\\nکل ضمانت‌ها: "+faNumber(active+settled+other)+"\\nفعال: "+faNumber(active)+"\\nتسویه‌شده: "+faNumber(settled)+"\\nظرفیت باقی‌مانده: "+faNumber(Math.max(0,3-active))+"\\n"+details.toString())
+                .setPositiveButton("بستن",null).show();
         }));
     }
     private String faDigits(long n) {
