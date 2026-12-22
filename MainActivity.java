@@ -480,7 +480,7 @@ public class MainActivity extends Activity {
         int diff=(int)java.util.concurrent.TimeUnit.MILLISECONDS.toDays(today.getTimeInMillis()-start.getTimeInMillis()+3600000L);
         int m=diff<186?diff/31+1:(diff-186)/30+7;
         int d=diff<186?diff%31+1:(diff-186)%30+1;
-        return days[now.get(java.util.Calendar.DAY_OF_WEEK)-1]+"  |  "+faDigits(jy)+"/"+faDigits(m)+"/"+faDigits(d);
+        return days[now.get(java.util.Calendar.DAY_OF_WEEK)-1]+"  |  "+faDigits(jy)+"/"+faDigits(m/10)+faDigits(m%10)+"/"+faDigits(d/10)+faDigits(d%10);
     }
     // Decorative background for the home screen only.
     private static class DashboardWaves extends android.graphics.drawable.Drawable {
@@ -1110,11 +1110,16 @@ public class MainActivity extends Activity {
                     }
                     long remainingDebt = Math.max(0, activePrincipal - paidInstallments);
                     long monthly = db.getCurrentContribution(id,todayPersianDate());
+                    String joined="ثبت نشده";
+                    try(Cursor profile=db.getMember(id)) {
+                        if(profile.moveToFirst() && profile.getString(5)!=null && !profile.getString(5).trim().isEmpty()) joined=profile.getString(5);
+                    }
                     String name=c.getString(2)+" "+c.getString(3);
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
                     row.setGravity(Gravity.CENTER_VERTICAL); row.setBackground(panel(Color.WHITE,12));
                     TextView item=text(name+"\nکد ملی: "+masked+"\nموبایل: "+(c.getString(4)==null?"":c.getString(4))
+                        +"\nتاریخ عضویت: "+joined
                         +"\nسهم ماهانه: "+money(monthly)+" تومان"
                         +"\nنوبت‌های واریز: "+money(stats[0])
                         +"\nموجودی اندوخته: "+money(stats[1])+" تومان"
