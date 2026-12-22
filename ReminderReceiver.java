@@ -65,22 +65,29 @@ public class ReminderReceiver extends BroadcastReceiver {
         String name=reg.getString("name_"+file,"صندوق مهر و همبستگی قشم");
         DatabaseHelper db=new DatabaseHelper(c,file);
         try {
-            if(today[2]==24) try(Cursor cur=db.getReadableDatabase().rawQuery("SELECT id,mobile,first_name,last_name FROM members WHERE active=1",null)){
+            if(today[2]==24) try(Cursor cur=db.getReadableDatabase().rawQuery("SELECT id,mobile FROM members WHERE active=1",null)){
                 while(cur.moveToNext()) notifySms(c,"monthly:"+file+":"+cur.getLong(0),cur.getString(1),"عضو محترم "+name+"\n\n"+MONTH);
             }
             try(Cursor members=db.getReadableDatabase().rawQuery("SELECT id,mobile,first_name,last_name FROM members WHERE active=1",null)){
                 while(members.moveToNext()){
                     long id=members.getLong(0),paid=0;
                     try(Cursor tx=db.getReadableDatabase().rawQuery("SELECT COALESCE(SUM(amount_rial),0) FROM transactions WHERE member_id=? AND kind='دریافت' AND category='پرداخت قسط تسهیلات' AND status='ACTIVE'",new String[]{""+id})){if(tx.moveToFirst())paid=tx.getLong(0);}
-                    try(Cursor loans=db.getReadableDatabase().rawQuery("SELECT id,principal_rial,installment_count,paid_at,interval_months FROM loans WHERE member_id=? AND status='ACTIVE' ORDER BY paid_at,id",new String[]{""+id})){
+                    try(Cursor loans=db.getReadableDatabase().rawQuery("SELECT id,principal_rial,installment_count,paid_at,interval_months,guarantor_id FROM loans WHERE member_id=? AND status='ACTIVE' ORDER BY paid_at,id",new String[]{""+id})){
                         while(loans.moveToNext()){
                             long principal=loans.getLong(1);int n=loans.getInt(2),interval=loans.getInt(4);int[] p=parse(loans.getString(3));if(n<=0||interval<=0)continue;
                             long base=principal/n,rem=principal%n;
                             for(int k=1;k<=n;k++){
-                                long amount=base+(k<=rem?1:0), covered=Math.min(paid,amount);paid-=covered;
-                                if(p!=null&&covered<amount&&same(due(p,k*interval),next)){
-                                    String msg="عضو محترم "+name+"\n\n"+String.format(Locale.US,LOAN,digits(String.format(Locale.US,"%,d",(amount-covered)/10)),date(next[0],next[1],next[2]));
-                                    notifySms(c,"loan:"+file+":"+loans.getLong(0)+":"+k,members.getString(1),msg);
+                                long amount=base+(k<=rem?1:0),covered=Math.min(paid,amount);paid-=covered;
+                                if(p!=null&&covered<amount){
+                                    int[] installmentDate=due(p,k*interval);
+                                    if(same(installmentDate,next)){
+                                        String msg="عضو محترم "+name+"\n\n"+String.format(Locale.US,LOAN,digits(String.format(Locale.US,"%,d",(amount-covered)/10)),date(next[0],next[1],next[2]));
+                                        notifySms(c,"loan:"+file+":"+loans.getLong(0)+":"+k,members.getString(1),msg);
+                                    }
+                                    if(compareDate(installmentDate,today)<0&&!loans.isNull(5)){
+                                        String borrower=(members.getString(2)+" "+members.getString(3)).trim();
+                                        notifyGuarantorSms(c,db,file,loans.getLong(5),loans.getLong(0),k,borrower,amount-covered,date(installmentDate[0],installmentDate[1],installmentDate[2]),name);
+                                    }
                                 }
                             }
                         }
@@ -89,15 +96,38 @@ public class ReminderReceiver extends BroadcastReceiver {
             }
         } finally {db.close();}
     }
-    static void notifySms(Context c,String key,String phone,String msg){
+    static int compareDate(int[] a,int[] b){
+        for(int i=0;i<3;i++){if(a[i]<b[i])return -1;if(a[i]>b[i])return 1;}
+        return 0;
+    }
+    static void notifyGuarantorSms(Context c,DatabaseHelper db,String file,long guarantor,long loan,int installment,String borrower,long amountRial,String dueDate,String fundName){
+        SharedPreferences prefs=c.getSharedPreferences("guarantor_sms_reminders",0);
+        String key=file+":"+loan+":"+installment;
+        HashSet<String> done=new HashSet<>(prefs.getStringSet("done",new HashSet<String>()));
+        if(done.contains(key))return;
+        String phone=null;
+        try(Cursor g=db.getReadableDatabase().rawQuery("SELECT mobile FROM members WHERE id=? AND active=1",new String[]{String.valueOf(guarantor)})){if(g.moveToFirst())phone=g.getString(0);}
         if(phone==null||phone.trim().isEmpty())return;
+        String msg=fundName+"\n\nضامن گرامی، قسط وام آقای/خانم "+borrower+" به مبلغ "+digits(String.format(Locale.US,"%,d",amountRial))+" ریال، با سررسید "+dueDate+"، بیش از ۲۴ ساعت است که پرداخت نشده است.\nلطفاً موضوع را پیگیری فرمایید.";
+        if(msg.codePointCount(0,msg.length())>201){
+            String shortName=borrower;
+            while(!shortName.isEmpty()&&msg.codePointCount(0,msg.length())>201){
+                shortName=shortName.substring(0,shortName.length()-1).trim();
+                msg=fundName+"\n\nضامن گرامی، قسط وام آقای/خانم "+shortName+" به مبلغ "+digits(String.format(Locale.US,"%,d",amountRial))+" ریال، با سررسید "+dueDate+"، بیش از ۲۴ ساعت است که پرداخت نشده است.\nلطفاً موضوع را پیگیری فرمایید.";
+            }
+        }
+        if(msg.codePointCount(0,msg.length())>201)return;
+        if(notifySms(c,"guarantor:"+key,phone,msg)){done.add(key);prefs.edit().putStringSet("done",done).commit();}
+    }
+    static boolean notifySms(Context c,String key,String phone,String msg){
+        if(phone==null||phone.trim().isEmpty())return false;
         NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return false;
         int id=key.hashCode();
         Intent sms=new Intent(Intent.ACTION_SENDTO,Uri.fromParts("smsto",phone,null));sms.putExtra("sms_body",msg);
         PendingIntent pi=PendingIntent.getActivity(c,id,sms,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle(TITLE).setContentText(msg).setStyle(new Notification.BigTextStyle().bigText(msg)).setContentIntent(pi).setAutoCancel(true);
-        nm.notify(id,b.build());
+        nm.notify(id,b.build());return true;
     }
 }
