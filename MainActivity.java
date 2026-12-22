@@ -2046,14 +2046,14 @@ public class MainActivity extends Activity {
                     String status=c.getString(3);
                     boolean open="ACTIVE".equals(status), closed="SETTLED".equals(status);
                     if(open) active++; else if(closed) settled++; else other++;
-                    details.append("\\n").append(c.getString(0)).append(" ").append(c.getString(1))
+                    details.append("\n").append(c.getString(0)).append(" ").append(c.getString(1))
                         .append(" | کد ملی: ").append(c.getString(2)).append(" | ")
-                        .append(open?"فعال":closed?"تسویه‌شده":status).append(" | ").append(c.getString(4)).append("\\n");
+                        .append(open?"فعال":closed?"تسویه‌شده":status).append(" | ").append(c.getString(4)).append("\n");
                 }
             }
             String name=g.input.getText().toString();
             new AlertDialog.Builder(this).setTitle("گزارش ضمانت‌ها")
-                .setMessage(name+"\\nکل ضمانت‌ها: "+faNumber(active+settled+other)+"\\nفعال: "+faNumber(active)+"\\nتسویه‌شده: "+faNumber(settled)+"\\nظرفیت باقی‌مانده: "+faNumber(Math.max(0,3-active))+"\\n"+details.toString())
+                .setMessage(name+"\nکل ضمانت‌ها: "+faNumber(active+settled+other)+"\nفعال: "+faNumber(active)+"\nتسویه‌شده: "+faNumber(settled)+"\nظرفیت باقی‌مانده: "+faNumber(Math.max(0,3-active))+"\n"+details.toString())
                 .setPositiveButton("بستن",null).show();
         }));
     }
