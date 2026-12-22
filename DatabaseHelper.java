@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "sandogh_local.db";
-    private static final int DB_VERSION = 5;
+    private static final int DB_VERSION = 6;
 
     public DatabaseHelper(Context context) {
         this(context, DB_NAME);
@@ -27,12 +27,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         createReceipts(db);
         createEmergency(db);
         createDocuments(db);
+        db.execSQL("ALTER TABLE loans ADD COLUMN guarantor_id INTEGER REFERENCES members(id)");
+        db.execSQL("CREATE INDEX idx_loan_guarantor ON loans(guarantor_id,status)");
         db.execSQL("CREATE INDEX idx_members_name ON members(last_name, first_name)");
         db.execSQL("CREATE INDEX idx_transactions_member_date ON transactions(member_id, happened_at)");
         db.execSQL("CREATE INDEX idx_contribution_member_date ON contribution_rates(member_id, effective_from)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 6) {
+            db.execSQL("ALTER TABLE loans ADD COLUMN guarantor_id INTEGER REFERENCES members(id)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_loan_guarantor ON loans(guarantor_id,status)");
+        }
         if (oldVersion < 5) createDocuments(db);
         if (oldVersion < 4) createEmergency(db);
         if (oldVersion < 3) createReceipts(db);
@@ -205,6 +211,44 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return database.insert("contribution_rates",null,v)!=-1;
     }
 
+    public long loanGuarantor(long loan) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT guarantor_id FROM loans WHERE id=?",new String[]{String.valueOf(loan)})) {
+            return c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : -1;
+        }
+    }
+    public int guaranteeCount(long member,long exclude) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM loans WHERE guarantor_id=? AND status='ACTIVE' AND id<>?",new String[]{String.valueOf(member),String.valueOf(exclude)})) {
+            return c.moveToFirst()?c.getInt(0):0;
+        }
+    }
+    private boolean validGuarantor(long guarantor,long borrower,long exclude) {
+        return guarantor>0 && guarantor!=borrower && activeMemberExists(guarantor) && guaranteeCount(guarantor,exclude)<3;
+    }
+    public long addGuaranteedLoan(long member,long principal,int count,int interval,String date,int fee,long guarantor) {
+        SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
+        try {
+            if(!validGuarantor(guarantor,member,-1)) return -1;
+            long id=addLoan(member,principal,count,interval,date,fee);
+            if(id<0) return -1;
+            ContentValues v=new ContentValues(); v.put("guarantor_id",guarantor);
+            if(d.update("loans",v,"id=?",new String[]{String.valueOf(id)})!=1) return -1;
+            d.setTransactionSuccessful(); return id;
+        } finally { d.endTransaction(); }
+    }
+    public boolean editGuaranteedLoan(long id,long principal,int count,String date,int fee,boolean replace,boolean remove,String filename,byte[] data,long guarantor) {
+        SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
+        try {
+            long borrower=loanMember(id);
+            if(!validGuarantor(guarantor,borrower,id)) return false;
+            if(!editLoanWithDocument(id,principal,count,date,fee,replace,remove,filename,data)) return false;
+            ContentValues v=new ContentValues(); v.put("guarantor_id",guarantor);
+            if(d.update("loans",v,"id=?",new String[]{String.valueOf(id)})!=1) return false;
+            d.setTransactionSuccessful(); return true;
+        } finally { d.endTransaction(); }
+    }
+    public Cursor guaranteeReport(long member) {
+        return getReadableDatabase().rawQuery("SELECT m.first_name,m.last_name,m.national_id,l.status,l.paid_at,l.principal_rial FROM loans l JOIN members m ON m.id=l.member_id WHERE l.guarantor_id=? ORDER BY l.paid_at DESC,l.id DESC",new String[]{String.valueOf(member)});
+    }
     public long addLoan(long memberId, long principal, int count, int interval,
                         String date, int feePercent) {
         if(memberId<=0 || principal<=0 || count<1 || count>1200 || interval<1 || interval>120
