@@ -1399,11 +1399,40 @@ public class MainActivity extends Activity {
             if (!n.matches("[0-9]{10}") || !validNationalId(n)) { toast("کد ملی معتبر ۱۰ رقمی وارد کنید."); return; }
             if (j.isEmpty()) j = "ثبت نشده";
             if (db.addMember(n, f, l, m, j, share)) {
+                String fullName = f + " " + l;
+                String welcome = "صندوق مهر و همبستگی قشم\\n\\nآقای/خانم " + fullName
+                        + "\\n\\nعضویت شما در صندوق با حق عضویت ماهانه "
+                        + formatAmount(share) + " تومان در تاریخ " + j
+                        + " با موفقیت ثبت شد.\\n\\nبه جمع ما خوش آمدید. 💐♥️";
                 new AlertDialog.Builder(this).setTitle("ثبت موفق")
-                        .setMessage("عضو با موفقیت ثبت شد.")
-                        .setPositiveButton("باشه", (d, w) -> showMembers()).show();
+                        .setMessage(welcome)
+                        .setNegativeButton("بعداً", (d, w) -> showMembers())
+                        .setNeutralButton("ویرایش متن", (d, w) -> editWelcomeSms(fullName, share, j, m, welcome))
+                        .setPositiveButton("ارسال پیامک", (d, w) -> sendWelcomeSms(m, welcome))
+                        .show();
             } else toast("ثبت عضو انجام نشد؛ ممکن است کد ملی تکراری باشد.");
         }));
+    }
+
+
+    private void editWelcomeSms(String fullName, long share, String joined, String mobile, String initial) {
+        EditText message = new EditText(this);
+        message.setText(initial);
+        message.setMinLines(6);
+        message.setGravity(android.view.Gravity.TOP);
+        new AlertDialog.Builder(this).setTitle("ویرایش پیامک خوشامدگویی")
+                .setView(message)
+                .setNegativeButton("انصراف", null)
+                .setPositiveButton("ادامه", (d, w) -> sendWelcomeSms(mobile, message.getText().toString()))
+                .show();
+    }
+
+    private void sendWelcomeSms(String mobile, String message) {
+        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_SENDTO,
+                android.net.Uri.fromParts("smsto", mobile == null ? "" : mobile, null));
+        intent.putExtra("sms_body", message);
+        try { startActivity(intent); }
+        catch (Exception e) { toast("برنامه پیامک پیدا نشد."); }
     }
 
     private void showMemberDetails(long memberId) {
