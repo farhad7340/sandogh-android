@@ -97,6 +97,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public boolean addMember(String nationalId, String first, String last, String mobile,
                              String joinedAt, long initialContributionToman) {
+        return addMember(nationalId, first, last, mobile, joinedAt, initialContributionToman, null, null);
+    }
+
+    public boolean addMember(String nationalId, String first, String last, String mobile,
+                             String joinedAt, long initialContributionToman,
+                             String documentName, byte[] documentData) {
         SQLiteDatabase database = getWritableDatabase();
         database.beginTransaction();
         try {
@@ -110,6 +116,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             v.put("created_at", timestamp);
             v.put("updated_at", timestamp);
             long memberId = database.insertOrThrow("members", null, v);
+            if (documentName != null && !documentName.trim().isEmpty() && documentData != null) {
+                ContentValues document = new ContentValues();
+                document.put("type", "member");
+                document.put("record_id", memberId);
+                document.put("filename", documentName);
+                document.put("data", documentData);
+                database.insertOrThrow("documents", null, document);
+            }
             if (initialContributionToman > 0) {
                 ContentValues rate = new ContentValues();
                 rate.put("member_id", memberId);
