@@ -1398,6 +1398,7 @@ public class MainActivity extends Activity {
             if (f.isEmpty() || l.isEmpty()) { toast("نام و نام خانوادگی را وارد کنید."); return; }
             if (!n.matches("[0-9]{10}") || !validNationalId(n)) { toast("کد ملی معتبر ۱۰ رقمی وارد کنید."); return; }
             if (j.isEmpty()) j = "ثبت نشده";
+            final String joinedDate = j;
             if (db.addMember(n, f, l, m, j, share)) {
                 String fullName = f + " " + l;
                 String welcome = "صندوق مهر و همبستگی قشم\\n\\nآقای/خانم " + fullName
@@ -1407,7 +1408,7 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(this).setTitle("ثبت موفق")
                         .setMessage(welcome)
                         .setNegativeButton("بعداً", (d, w) -> showMembers())
-                        .setNeutralButton("ویرایش متن", (d, w) -> editWelcomeSms(fullName, share, j, m, welcome))
+                        .setNeutralButton("ویرایش متن", (d, w) -> editWelcomeSms(fullName, share, joinedDate, m, welcome))
                         .setPositiveButton("ارسال پیامک", (d, w) -> sendWelcomeSms(m, welcome))
                         .show();
             } else toast("ثبت عضو انجام نشد؛ ممکن است کد ملی تکراری باشد.");
