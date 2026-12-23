@@ -1399,8 +1399,11 @@ public class MainActivity extends Activity {
             for(int i=0;i<31;i++) days[i]=faDigits(String.format(Locale.US,"%02d",i+1));
             Spinner y=new Spinner(this), m=new Spinner(this), d=new Spinner(this);
             setOptions(y,years); setOptions(m,months); setOptions(d,days);
+            String today=toEnglishDigits(todayPersianDate());
+            String initial=e.getText().toString().trim();
+            if(initial.isEmpty()) initial=today;
             int yy=1405, mm=1, dd=1;
-            String[] old=toEnglishDigits(e.getText().toString()).split("/");
+            String[] old=toEnglishDigits(initial).split("/");
             try { if(old.length==3){yy=Integer.parseInt(old[0]);mm=Integer.parseInt(old[1]);dd=Integer.parseInt(old[2]);} } catch(Exception ignored){}
             y.setSelection(Math.max(0,Math.min(150,yy-1350))); m.setSelection(Math.max(0,Math.min(11,mm-1))); d.setSelection(Math.max(0,Math.min(30,dd-1)));
             box.addView(y,new LinearLayout.LayoutParams(0,-2,1)); box.addView(m,new LinearLayout.LayoutParams(0,-2,1)); box.addView(d,new LinearLayout.LayoutParams(0,-2,1));
