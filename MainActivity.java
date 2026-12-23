@@ -1402,7 +1402,7 @@ public class MainActivity extends Activity {
                 String fullName = f + " " + l;
                 String welcome = "صندوق مهر و همبستگی قشم\\n\\nآقای/خانم " + fullName
                         + "\\n\\nعضویت شما در صندوق با حق عضویت ماهانه "
-                        + formatAmount(share) + " تومان در تاریخ " + j
+                        + faDigits(share) + " تومان در تاریخ " + j
                         + " با موفقیت ثبت شد.\\n\\nبه جمع ما خوش آمدید. 💐♥️";
                 new AlertDialog.Builder(this).setTitle("ثبت موفق")
                         .setMessage(welcome)
