@@ -1381,38 +1381,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if(requestCode!=812 || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
-        android.net.Uri uri=data.getData();
-        try {
-            String name="مدرک عضو";
-            try(android.database.Cursor c=getContentResolver().query(uri,null,null,null,null)) {
-                if(c!=null && c.moveToFirst()) {
-                    int col=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-                    if(col>=0) name=c.getString(col);
-                }
-            }
-            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-            try(java.io.InputStream in=getContentResolver().openInputStream(uri)) {
-                if(in==null) throw new java.io.IOException("فایل قابل خواندن نیست");
-                byte[] buffer=new byte[8192]; int count; int total=0;
-                while((count=in.read(buffer))!=-1) {
-                    total+=count;
-                    if(total>10*1024*1024) throw new java.io.IOException("حجم فایل بیشتر از ۱۰ مگابایت است");
-                    out.write(buffer,0,count);
-                }
-            }
-            selectedMemberDocumentName=name;
-            selectedMemberDocumentData=out.toByteArray();
-            if(memberDocumentLabel!=null) memberDocumentLabel.setText(faDigits("مدرک انتخاب‌شده: "+name));
-            toast("مدرک انتخاب شد.");
-        } catch(Exception e) {
-            selectedMemberDocumentName=null; selectedMemberDocumentData=null;
-            toast("بارگذاری مدرک انجام نشد: "+(e.getMessage()==null?"خطا در خواندن فایل":e.getMessage()));
-        }
-    }
-
     private void showAddMember() {
         base("ثبت عضو جدید");
         body.addView(text("پرونده عضو", 19, navy, true));
@@ -1723,7 +1691,28 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         android.net.Uri uri=data.getData();
         try {
-            if(request==41 || request==45) {
+            if(request==812) {
+                String name="مدرک عضو";
+                try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
+                    if(c!=null && c.moveToFirst()) {
+                        int k=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                        if(k>=0) name=c.getString(k);
+                    }
+                }
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)) {
+                    if(in==null) throw new java.io.IOException("فایل قابل خواندن نیست");
+                    byte[] buf=new byte[8192]; int n;
+                    while((n=in.read(buf))!=-1) {
+                        if(out.size()+n>10*1024*1024) throw new java.io.IOException("حجم فایل بیشتر از ۱۰ مگابایت است");
+                        out.write(buf,0,n);
+                    }
+                }
+                selectedMemberDocumentName=name;
+                selectedMemberDocumentData=out.toByteArray();
+                if(memberDocumentLabel!=null) memberDocumentLabel.setText(faDigits("مدرک انتخاب‌شده: "+name));
+                toast("مدرک انتخاب شد.");
+            } else if(request==41 || request==45) {
                 String name="receipt";
                 try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
                     if(c!=null && c.moveToFirst()) {
