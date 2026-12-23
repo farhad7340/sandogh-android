@@ -51,6 +51,9 @@ public class MainActivity extends Activity {
 
     private DatabaseHelper db;
     private LinearLayout root, body;
+    private String selectedMemberDocumentName;
+    private byte[] selectedMemberDocumentData;
+    private TextView memberDocumentLabel;
     private SharedPreferences prefs;
 
     private static class MemberSelection {
@@ -182,7 +185,7 @@ public class MainActivity extends Activity {
 
     private TextView text(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setText(faDigits(s)); t.setTextSize(size); t.setTextColor(color);
         t.setGravity(Gravity.RIGHT); t.setTextDirection(View.TEXT_DIRECTION_RTL);
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         t.setPadding(8, 8, 8, 8);
@@ -190,7 +193,7 @@ public class MainActivity extends Activity {
     }
 
     private Button button(String s, Runnable action) {
-        Button b = new Button(this); b.setText(s); b.setTextColor(Color.WHITE);
+        Button b = new Button(this); b.setText(faDigits(s)); b.setTextColor(Color.WHITE);
         b.setAllCaps(false); b.setBackgroundTintList(null);
         b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), panel(mid,14), null));
         b.setMinHeight(dp(48)); b.setElevation(dp(1));
@@ -1340,7 +1343,7 @@ public class MainActivity extends Activity {
                 String raw=toEnglishDigits(v.toString()).replace(",", "");
                 if (raw.isEmpty()) return;
                 try {
-                    String formatted=String.format(Locale.US,"%,d",Long.parseLong(raw));
+                    String formatted=faDigits(String.format(Locale.US,"%,d",Long.parseLong(raw)));
                     if (!formatted.equals(v.toString())) {
                         busy=true; v.replace(0,v.length(),formatted); e.setSelection(v.length()); busy=false;
                     }
@@ -1358,9 +1361,9 @@ public class MainActivity extends Activity {
             LinearLayout box=new LinearLayout(this);
             box.setOrientation(LinearLayout.HORIZONTAL); box.setPadding(dp(16),dp(12),dp(16),dp(12));
             String[] years=new String[151], months=new String[12], days=new String[31];
-            for(int i=0;i<years.length;i++) years[i]=String.valueOf(1350+i);
-            for(int i=0;i<12;i++) months[i]=String.format(Locale.US,"%02d",i+1);
-            for(int i=0;i<31;i++) days[i]=String.format(Locale.US,"%02d",i+1);
+            for(int i=0;i<years.length;i++) years[i]=faDigits(String.valueOf(1350+i));
+            for(int i=0;i<12;i++) months[i]=faDigits(String.format(Locale.US,"%02d",i+1));
+            for(int i=0;i<31;i++) days[i]=faDigits(String.format(Locale.US,"%02d",i+1));
             Spinner y=new Spinner(this), m=new Spinner(this), d=new Spinner(this);
             setOptions(y,years); setOptions(m,months); setOptions(d,days);
             int yy=1405, mm=1, dd=1;
@@ -1373,9 +1376,41 @@ public class MainActivity extends Activity {
                     int year=1350+y.getSelectedItemPosition(), month=1+m.getSelectedItemPosition(), day=1+d.getSelectedItemPosition();
                     String candidate=String.format(Locale.US,"%04d/%02d/%02d",year,month,day);
                     if(!validDate(candidate)){toast("روز انتخاب‌شده برای این ماه معتبر نیست.");return;}
-                    e.setText(candidate);
+                    e.setText(faDigits(candidate));
                 }).show();
         });
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if(requestCode!=812 || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
+        android.net.Uri uri=data.getData();
+        try {
+            String name="مدرک عضو";
+            try(android.database.Cursor c=getContentResolver().query(uri,null,null,null,null)) {
+                if(c!=null && c.moveToFirst()) {
+                    int col=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if(col>=0) name=c.getString(col);
+                }
+            }
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri)) {
+                if(in==null) throw new java.io.IOException("فایل قابل خواندن نیست");
+                byte[] buffer=new byte[8192]; int count; int total=0;
+                while((count=in.read(buffer))!=-1) {
+                    total+=count;
+                    if(total>10*1024*1024) throw new java.io.IOException("حجم فایل بیشتر از ۱۰ مگابایت است");
+                    out.write(buffer,0,count);
+                }
+            }
+            selectedMemberDocumentName=name;
+            selectedMemberDocumentData=out.toByteArray();
+            if(memberDocumentLabel!=null) memberDocumentLabel.setText(faDigits("مدرک انتخاب‌شده: "+name));
+            toast("مدرک انتخاب شد.");
+        } catch(Exception e) {
+            selectedMemberDocumentName=null; selectedMemberDocumentData=null;
+            toast("بارگذاری مدرک انجام نشد: "+(e.getMessage()==null?"خطا در خواندن فایل":e.getMessage()));
+        }
     }
 
     private void showAddMember() {
@@ -1388,6 +1423,15 @@ public class MainActivity extends Activity {
         EditText joined = field("تاریخ عضویت (مثلاً ۱۴۰۵/۰۹/۲۷)", InputType.TYPE_CLASS_TEXT);
         EditText monthly = field("مبلغ سهم ماهانه اولیه به تومان (مثلاً ۵۰۰۰۰۰)", InputType.TYPE_CLASS_NUMBER);
         body.addView(text("مبلغ سهم ماهانه برای هر عضو مستقل است و بعداً قابل افزایش یا کاهش خواهد بود.", 13, ink, false));
+        selectedMemberDocumentName=null; selectedMemberDocumentData=null;
+        memberDocumentLabel=text("هنوز مدرکی انتخاب نشده است",13,ink,false);
+        body.addView(memberDocumentLabel);
+        body.addView(button("بارگذاری مدارک",()->{
+            android.content.Intent pick=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+            pick.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            pick.setType("*/*");
+            startActivityForResult(pick,812);
+        }));
         body.addView(button("ذخیره عضو", () -> {
             String f = first.getText().toString().trim();
             String l = last.getText().toString().trim();
@@ -1399,11 +1443,12 @@ public class MainActivity extends Activity {
             if (!n.matches("[0-9]{10}") || !validNationalId(n)) { toast("کد ملی معتبر ۱۰ رقمی وارد کنید."); return; }
             if (j.isEmpty()) j = "ثبت نشده";
             final String joinedDate = j;
-            if (db.addMember(n, f, l, m, j, share)) {
+            if (db.addMember(n, f, l, m, j, share, selectedMemberDocumentName, selectedMemberDocumentData)) {
+                selectedMemberDocumentName=null; selectedMemberDocumentData=null;
                 String fullName = f + " " + l;
                 String welcome = "صندوق مهر و همبستگی قشم\\n\\nآقای/خانم " + fullName
                         + "\\n\\nعضویت شما در صندوق با حق عضویت ماهانه "
-                        + faDigits(share) + " تومان در تاریخ " + j
+                        + faDigits(share) + " تومان در تاریخ " + faDigits(j)
                         + " با موفقیت ثبت شد.\\n\\nبه جمع ما خوش آمدید. 💐♥️";
                 new AlertDialog.Builder(this).setTitle("ثبت موفق")
                         .setMessage(welcome)
@@ -1509,9 +1554,9 @@ public class MainActivity extends Activity {
         return day<=max;
     }
 
-    private String money(long value) { return String.format(Locale.US, "%,d", value); }
+    private String money(long value) { return faNumber(value); }
 
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    private void toast(String s) { Toast.makeText(this, faDigits(s), Toast.LENGTH_LONG).show(); }
 
     private MemberSelection memberPicker() { return memberPicker(false); }
     private MemberSelection memberPicker(boolean includeInactive) {
@@ -2091,10 +2136,11 @@ public class MainActivity extends Activity {
                 .setPositiveButton("بستن",null).show();
         }));
     }
-    private String faDigits(long n) {
-        String v=Long.toString(n);
+    private String faDigits(long n) { return faDigits(Long.toString(n)); }
+    private String faDigits(String value) {
+        if(value==null) return "";
         String digits="۰۱۲۳۴۵۶۷۸۹"; StringBuilder b=new StringBuilder();
-        for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
+        for(char c:value.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
         return b.toString();
     }    private String faNumber(long n) {
         String v=String.format(Locale.US,"%,d",n).replace(',', '٬');
