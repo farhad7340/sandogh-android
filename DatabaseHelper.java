@@ -59,6 +59,16 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public Cursor document(String type,long id) {
         return getReadableDatabase().rawQuery("SELECT filename,data FROM documents WHERE type=? AND record_id=?",new String[]{type,String.valueOf(id)});
     }
+    public boolean replaceDocument(String type,long id,String filename,byte[] data) {
+        if(filename==null || filename.trim().isEmpty() || data==null) return false;
+        ContentValues v=new ContentValues(); v.put("type",type); v.put("record_id",id);
+        v.put("filename",filename); v.put("data",data);
+        return getWritableDatabase().insertWithOnConflict("documents",null,v,SQLiteDatabase.CONFLICT_REPLACE)>=0;
+    }
+    public boolean deleteDocument(String type,long id) {
+        return getWritableDatabase().delete("documents","type=? AND record_id=?",
+            new String[]{type,String.valueOf(id)})>0;
+    }
     private void createEmergency(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS emergency_points (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT NOT NULL, points INTEGER NOT NULL, happened_at TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL)");
     }
