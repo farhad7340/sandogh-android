@@ -1447,10 +1447,10 @@ public class MainActivity extends Activity {
             if (db.addMember(n, f, l, m, j, share, selectedMemberDocumentName, selectedMemberDocumentData)) {
                 selectedMemberDocumentName=null; selectedMemberDocumentData=null;
                 String fullName = f + " " + l;
-                String welcome = "صندوق مهر و همبستگی قشم\\n\\nآقای/خانم " + fullName
-                        + "\\n\\nعضویت شما در صندوق با حق عضویت ماهانه "
+                String welcome = "«صندوق مهر و همبستگی قشم»\n\nآقای/خانم " + fullName
+                        + "\n\nعضویت شما در صندوق با حق عضویت ماهانه "
                         + faDigits(share) + " تومان در تاریخ " + faDigits(j)
-                        + " با موفقیت ثبت شد.\\n\\nبه جمع ما خوش آمدید. 💐♥️";
+                        + " با موفقیت ثبت شد.\n\nبه جمع ما خوش آمدید. 💐♥️";
                 new AlertDialog.Builder(this).setTitle("ثبت موفق")
                         .setMessage(welcome)
                         .setNegativeButton("بعداً", (d, w) -> showMembers())
