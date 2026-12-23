@@ -1129,6 +1129,7 @@ public class MainActivity extends Activity {
                         +"\nتسهیلات فعال: "+money(activePrincipal/10)+" تومان"
                         +"\nمانده بدهی وام: "+money(remainingDebt/10)+" تومان"
                         +(active?"":"\nعضویت لغوشده"),15,ink,true);
+                    item.setTextSize(17);
                     item.setPadding(dp(12),dp(12),dp(8),dp(12));
                     item.setOnClickListener(v->showMemberDetails(id));
                     row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
@@ -1307,6 +1308,29 @@ public class MainActivity extends Activity {
             EditText mobile=field("شماره موبایل",InputType.TYPE_CLASS_PHONE); mobile.setText(c.getString(4));
             EditText joined=field("تاریخ عضویت",InputType.TYPE_CLASS_TEXT); joined.setText(c.getString(5));
             long current=db.getCurrentContribution(id,todayPersianDate());
+            selectedMemberDocumentName=null; selectedMemberDocumentData=null;
+            final boolean[] removeExistingDocument={false};
+            memberDocumentLabel=text("در حال بررسی مدرک عضو...",14,ink,false);
+            body.addView(memberDocumentLabel);
+            boolean hasDocument=false;
+            try(Cursor doc=db.document("member",id)) {
+                if(doc.moveToFirst()) {
+                    hasDocument=true;
+                    memberDocumentLabel.setText(faDigits("مدرک فعلی: "+doc.getString(0)));
+                } else memberDocumentLabel.setText("برای این عضو هنوز مدرکی ثبت نشده است.");
+            }
+            body.addView(button("بارگذاری یا جایگزینی مدرک",()->{
+                removeExistingDocument[0]=false;
+                android.content.Intent pick=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                pick.setType("*/*");
+                startActivityForResult(pick,812);
+            }));
+            if(hasDocument) body.addView(button("حذف مدرک فعلی",()->{
+                removeExistingDocument[0]=true;
+                selectedMemberDocumentName=null; selectedMemberDocumentData=null;
+                memberDocumentLabel.setText("مدرک فعلی هنگام ذخیره تغییرات حذف می‌شود.");
+            }));
             body.addView(text("سهم ماهانه فعلی: "+money(current)+" تومان",15,ink,true));
             body.addView(button("ذخیره تغییرات",()->{
                 String n=toEnglishDigits(nid.getText().toString().trim());
@@ -1315,8 +1339,17 @@ public class MainActivity extends Activity {
                 if(f.isEmpty()||l.isEmpty()||!n.matches("[0-9]{10}")||!validNationalId(n)) {toast("نام و کد ملی را بررسی کنید.");return;}
                 if(j.isEmpty()) j="ثبت نشده";
                 if(!j.equals("ثبت نشده")&&!validDate(j)) {toast("تاریخ عضویت معتبر نیست.");return;}
-                if(db.updateMemberProfile(id,n,f,l,mobile.getText().toString().trim(),j)) {toast("ویرایش انجام شد.");showMembers();}
-                else toast("ویرایش انجام نشد؛ کد ملی تکراری است یا خطایی رخ داده است.");
+                if(db.updateMemberProfile(id,n,f,l,mobile.getText().toString().trim(),j)) {
+                    boolean documentOk=true;
+                    if(selectedMemberDocumentData!=null && selectedMemberDocumentName!=null)
+                        documentOk=db.replaceDocument("member",id,selectedMemberDocumentName,selectedMemberDocumentData);
+                    else if(removeExistingDocument[0])
+                        documentOk=db.deleteDocument("member",id);
+                    if(documentOk) toast("اطلاعات و مدرک عضو ذخیره شد.");
+                    else toast("اطلاعات عضو ذخیره شد، اما تغییر مدرک انجام نشد.");
+                    selectedMemberDocumentName=null; selectedMemberDocumentData=null;
+                    showMembers();
+                } else toast("ویرایش انجام نشد؛ کد ملی تکراری است یا خطایی رخ داده است.");
             }));
             body.addView(button("تغییر مبلغ سهم ماهانه",()->showChangeContribution(id,current)));
             body.addView(button("بازگشت",this::showMembers));
