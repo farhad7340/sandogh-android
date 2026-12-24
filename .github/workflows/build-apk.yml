@@ -203,6 +203,19 @@ jobs:
           path.write_text(source)
           PY
 
+      - name: Package complete source and build inputs
+        run: |
+          set -eux
+          mkdir -p source-package build-package
+          cp -a "$PROJECT_DIR"/. source-package/
+          rm -rf source-package/.gradle source-package/.git source-package/build source-package/app/build source-package/local.properties
+          rm -f source-package/app/fund-signing.jks
+          cp MainActivity.java DatabaseHelper.java ReminderReceiver.java logo.jpg fund_logo.webp SandoghAndroid-Source-v0.1.0.zip build-package/
+          mkdir -p build-package/.github/workflows
+          cp .github/workflows/build-apk.yml build-package/.github/workflows/
+          (cd source-package && zip -qr ../sandogh-complete-source.zip .)
+          (cd build-package && zip -qr ../sandogh-build-files.zip .)
+
       - name: Configure persistent signing explicitly
         run: |
           set -eux
@@ -269,7 +282,10 @@ jobs:
           tag_name: apk-build-${{ github.run_number }}
           name: "دانلود مستقیم APK - نسخه ${{ github.run_number }}"
           body: "فایل نصب مستقیم برنامه صندوق مهر و همبستگی قشم."
-          files: sandogh-debug.apk
+          files: |
+            sandogh-debug.apk
+            sandogh-complete-source.zip
+            sandogh-build-files.zip
           prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
