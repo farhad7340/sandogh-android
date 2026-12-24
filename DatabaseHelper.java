@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "sandogh_local.db";
-    private static final int DB_VERSION = 6;
+    private static final int DB_VERSION = 7;
 
     public DatabaseHelper(Context context) {
         this(context, DB_NAME);
@@ -35,6 +35,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 7) {
+            boolean found=false;
+            try(Cursor c=db.rawQuery("PRAGMA table_info(transactions)",null)) {
+                while(c.moveToNext()) if("tracking_code".equals(c.getString(1))) found=true;
+            }
+            if(!found) db.execSQL("ALTER TABLE transactions ADD COLUMN tracking_code TEXT");
+        }
         if (oldVersion < 6) {
             db.execSQL("ALTER TABLE loans ADD COLUMN guarantor_id INTEGER REFERENCES members(id)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_loan_guarantor ON loans(guarantor_id,status)");
@@ -307,6 +314,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public long addTransaction(long memberId, String kind, String category,
                                long amount, String date, String note) {
+        return addTransaction(memberId,kind,category,amount,date,note,"");
+    }
+    public long addTransaction(long memberId, String kind, String category,
+                               long amount, String date, String note,String tracking) {
         if(memberId<=0 || amount<=0 || !validDateShape(date) || !activeMemberExists(memberId)
                 || !("دریافت".equals(kind) || "پرداخت".equals(kind))
                 || category==null || category.trim().isEmpty()) return -1;
@@ -318,6 +329,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         v.put("amount_rial", amount);
         v.put("happened_at", date);
         v.put("note", note);
+        v.put("tracking_code", tracking);
         v.put("created_at", timestamp);
         v.put("updated_at", timestamp);
         return getWritableDatabase().insert("transactions", null, v);
@@ -332,7 +344,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public Cursor getTransactions() {
         return getReadableDatabase().rawQuery(
-                "SELECT t.id,m.first_name,m.last_name,t.kind,t.category,t.amount_rial,t.happened_at " +
+                "SELECT t.id,m.first_name,m.last_name,t.kind,t.category,t.amount_rial,t.happened_at,t.tracking_code " +
                 "FROM transactions t JOIN members m ON m.id=t.member_id ORDER BY t.id DESC", null);
     }
 
@@ -431,9 +443,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public Cursor transactionForEdit(long id) {
-        return getReadableDatabase().rawQuery("SELECT member_id,kind,category,amount_rial,happened_at,note FROM transactions WHERE id=?",new String[]{String.valueOf(id)});
+        return getReadableDatabase().rawQuery("SELECT member_id,kind,category,amount_rial,happened_at,note,tracking_code FROM transactions WHERE id=?",new String[]{String.valueOf(id)});
     }
     public boolean editTransaction(long id,long member,String kind,String category,long amount,String date,String note,boolean delete,boolean replace,boolean remove,String filename,byte[] data) {
+        return editTransaction(id,member,kind,category,amount,date,note,delete,replace,remove,filename,data,null);
+    }
+    public boolean editTransaction(long id,long member,String kind,String category,long amount,String date,String note,boolean delete,boolean replace,boolean remove,String filename,byte[] data,String tracking) {
         SQLiteDatabase d=getWritableDatabase(); String[] args={String.valueOf(id)};
         if(!delete && (member<=0 || amount<=0 || !validDateShape(date) || !activeMemberExists(member) || !("دریافت".equals(kind)||"پرداخت".equals(kind)) || category==null || category.trim().isEmpty())) return false;
         d.beginTransaction();
@@ -444,6 +459,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             } else {
                 ContentValues v=new ContentValues(); v.put("member_id",member); v.put("kind",kind); v.put("category",category);
                 v.put("amount_rial",amount); v.put("happened_at",date); v.put("note",note); v.put("updated_at",now());
+                if(tracking!=null) v.put("tracking_code",tracking);
                 if(d.update("transactions",v,"id=?",args)!=1) return false;
                 if(remove || replace) d.delete("receipts","transaction_id=?",args);
                 if(replace) saveReceipt(id,filename,data);

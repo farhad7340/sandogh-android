@@ -1952,6 +1952,7 @@ public class MainActivity extends Activity {
         kind.setOnItemSelectedListener(update); category.setOnItemSelectedListener(update);
         suggest.run();
         EditText date = field("تاریخ تراکنش (سال/ماه/روز)", InputType.TYPE_CLASS_TEXT);
+        EditText tracking = field("کد / شماره پیگیری (اختیاری)", InputType.TYPE_CLASS_TEXT);
         EditText note = field("توضیحات (اختیاری)", InputType.TYPE_CLASS_TEXT);
         receiptLabel=text("رسیدی انتخاب نشده",14,ink,false); body.addView(receiptLabel);
         if(editId>=0) {
@@ -1963,7 +1964,7 @@ public class MainActivity extends Activity {
                 for(int i=0;i<categories.length;i++) if(categories[i].equals(cat)) ix=i;
                 if("تسویه کامل حساب عضو".equals(cat)) ix=2;
                 if("عودت مانده سهام عضویت".equals(cat)) ix=3;
-                category.setSelection(ix); date.setText(c.getString(4)); note.setText(c.getString(5));
+                category.setSelection(ix); date.setText(c.getString(4)); note.setText(c.getString(5)); tracking.setText(c.getString(6));
                 final long original=c.getLong(3)/10;
                 value.post(()->value.setText(String.valueOf(original)));
             }
@@ -1979,18 +1980,19 @@ public class MainActivity extends Activity {
             long rial = tomanToRial(amount(value));
             String happenedAt = toEnglishDigits(date.getText().toString().trim());
             String description = note.getText().toString().trim();
+            String trackingCode = tracking.getText().toString().trim();
             if (memberId < 0) { toast("ابتدا عضو را انتخاب کنید."); return; }
             if (rial <= 0) { toast("مبلغ تراکنش معتبر نیست."); return; }
             if (!validDate(happenedAt)) { toast("تاریخ تراکنش را صحیح وارد کنید."); return; }
             if(editId>=0) {
                 String cat=category.getSelectedItemPosition()==2?"تسویه کامل حساب عضو":category.getSelectedItemPosition()==3?"عودت مانده سهام عضویت":category.getSelectedItem().toString();
-                if(db.editTransaction(editId,memberId,kind.getSelectedItem().toString(),cat,rial,happenedAt,description,false,pendingReceipt!=null,removeReceipt[0],pendingReceiptName,pendingReceipt)) {
+                if(db.editTransaction(editId,memberId,kind.getSelectedItem().toString(),cat,rial,happenedAt,description,false,pendingReceipt!=null,removeReceipt[0],pendingReceiptName,pendingReceipt,trackingCode)) {
                     pendingReceipt=null; pendingReceiptName=null; toast("تراکنش و رسید ویرایش شد."); showTransactions();
                 } else toast("ویرایش انجام نشد.");
                 return;
             }
             long result = db.addTransaction(memberId, kind.getSelectedItem().toString(),
-                    (category.getSelectedItemPosition()==2?"تسویه کامل حساب عضو":category.getSelectedItemPosition()==3?"عودت مانده سهام عضویت":category.getSelectedItem().toString()), rial, happenedAt, description);
+                    (category.getSelectedItemPosition()==2?"تسویه کامل حساب عضو":category.getSelectedItemPosition()==3?"عودت مانده سهام عضویت":category.getSelectedItem().toString()), rial, happenedAt, description, trackingCode);
             if (result != -1) {
                 if(pendingReceipt!=null) {
                     try { db.saveReceipt(result,pendingReceiptName,pendingReceipt); }
@@ -2534,7 +2536,8 @@ public class MainActivity extends Activity {
                 String item = c.getString(1) + " " + c.getString(2)
                         + "\nنوع: " + c.getString(3) + " | " + c.getString(4)
                         + "\nمبلغ: " + money(c.getLong(5) / 10) + " تومان"
-                        + "\nتاریخ: " + c.getString(6);
+                        + "\nتاریخ: " + c.getString(6)
+                        + (c.getString(7)==null || c.getString(7).trim().isEmpty() ? "" : "\nکد / شماره پیگیری: "+c.getString(7));
                 TextView view = text(item, 15, ink, true);
                 view.setPadding(dp(14),dp(12),dp(14),dp(12));
                 view.setBackgroundColor(Color.WHITE);
