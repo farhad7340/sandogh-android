@@ -276,6 +276,14 @@ jobs:
           name: sandogh-debug-apk
           path: sandogh-debug.apk
 
+      - name: Upload source and build packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandogh-source-and-build
+          path: |
+            sandogh-complete-source.zip
+            sandogh-build-files.zip
+
       - name: Publish direct APK download
         uses: softprops/action-gh-release@v2
         with:
