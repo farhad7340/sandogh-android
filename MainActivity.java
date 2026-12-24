@@ -944,7 +944,6 @@ public class MainActivity extends Activity {
     private void showSettings() {
         base("تنظیمات");
         body.addView(button("تغییر نام صندوق («"+fundName()+"»)",this::renameActiveFund));
-        body.addView(button("مدیریت ترتیب و نمایش تب‌های صفحه اصلی",this::manageHomeTabs));
         body.addView(button("پشتیبان‌گیری و بازیابی",this::showBackup));
         body.addView(button(prefs.getBoolean("pin_disabled",false) ? "فعال کردن رمز ورود" : "غیرفعال کردن رمز ورود", () -> {
             if(prefs.getBoolean("pin_disabled",false)) {
@@ -1727,7 +1726,12 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         android.net.Uri uri=data.getData();
         try {
-            if(request==812) {
+            if(request==46) {
+                int flags=data.getFlags() & (android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                getContentResolver().takePersistableUriPermission(uri,flags);
+                prefs.edit().putString("offline_backup_tree",uri.toString()).apply();
+                toast("مسیر پشتیبان آفلاین ذخیره شد.");
+            } else if(request==812) {
                 String name="مدرک عضو";
                 try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
                     if(c!=null && c.moveToFirst()) {
@@ -1849,7 +1853,8 @@ public class MainActivity extends Activity {
         base("پشتیبان‌گیری و بازیابی");
         body.addView(text("پشتیبان آفلاین",20,navy,true));
         body.addView(text("ذخیره در حافظه گوشی یا کارت حافظه، بدون نیاز به اینترنت.",15,ink,false));
-        body.addView(button("ذخیره پشتیبان آفلاین",()->backup(false)));
+        body.addView(button("انتخاب مسیر پیش‌فرض پشتیبان آفلاین",this::chooseBackupFolder));
+        body.addView(button("ذخیره پشتیبان آفلاین",this::saveOfflineBackup));
         body.addView(button("بازیابی پشتیبان آفلاین",this::restoreBackup));
         body.addView(text("پشتیبان آنلاین",20,navy,true));
         body.addView(text("برای ذخیره آنلاین، در پنجره انتخاب فایل، سرویس ابری مانند Google Drive یا OneDrive را انتخاب کنید. اتصال اینترنت و ورود به حساب آن سرویس لازم است.",15,ink,false));
@@ -1863,6 +1868,36 @@ public class MainActivity extends Activity {
               android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
               i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,44);
           }).show();
+    }
+    private void chooseBackupFolder() {
+        try {
+            android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            startActivityForResult(i,46);
+        } catch(Exception e) { toast("انتخاب پوشه ممکن نیست."); }
+    }
+    private void saveOfflineBackup() {
+        String saved=prefs.getString("offline_backup_tree","");
+        if(saved.isEmpty()) { toast("ابتدا مسیر پیش‌فرض پشتیبان را انتخاب کنید."); chooseBackupFolder(); return; }
+        try {
+            android.net.Uri tree=android.net.Uri.parse(saved);
+            String stamp=new java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS",java.util.Locale.US).format(new java.util.Date());
+            android.net.Uri parent=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,android.provider.DocumentsContract.getTreeDocumentId(tree));
+            android.net.Uri file=android.provider.DocumentsContract.createDocument(getContentResolver(),parent,"application/octet-stream","sandogh-backup-"+stamp+".db");
+            if(file==null) throw new java.io.IOException("ایجاد فایل ممکن نیست");
+            try {
+                db.close();
+                try(java.io.InputStream in=new java.io.FileInputStream(getDatabasePath(fundFile()));
+                    java.io.OutputStream out=getContentResolver().openOutputStream(file)) {
+                    if(out==null) throw new java.io.IOException("نوشتن فایل ممکن نیست");
+                    byte[] buf=new byte[8192]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
+                } finally { db=new DatabaseHelper(this,fundFile()); }
+            } catch(Exception e) {
+                try { android.provider.DocumentsContract.deleteDocument(getContentResolver(),file); } catch(Exception ignored) {}
+                throw e;
+            }
+            toast("پشتیبان آفلاین با موفقیت ذخیره شد.");
+        } catch(Exception e) { toast("ذخیره پشتیبان ناموفق بود؛ مسیر را بررسی کنید."); }
     }
     private void backup(boolean online) {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
