@@ -2058,7 +2058,7 @@ public class MainActivity extends Activity {
             try(Cursor c=check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('members','loans','transactions')",null)) {
                 if(c.getCount()!=3) throw new java.io.IOException("ساختار فایل پشتیبان معتبر نیست");
             }
-            if(check.getVersion()>5 || check.getVersion()<1) throw new java.io.IOException("نسخه پشتیبان با برنامه سازگار نیست");
+            if(check.getVersion()>7 || check.getVersion()<1) throw new java.io.IOException("نسخه پشتیبان با برنامه سازگار نیست");
         } finally { check.close(); }
         runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("تأیید نهایی بازیابی")
             .setMessage("نسخه پشتیبان دریافت و بررسی شد. اطلاعات فعلی با این نسخه جایگزین می‌شود. ادامه می‌دهید؟")
