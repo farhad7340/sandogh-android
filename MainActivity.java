@@ -1723,6 +1723,16 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==91) {
+            if(result==RESULT_OK && data!=null) {
+                try {
+                    com.google.android.gms.auth.api.identity.AuthorizationResult authResult =
+                        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
+                    handleDriveAuthorization(authResult.getAccessToken());
+                } catch(Exception e) { toast("تأیید حساب گوگل انجام نشد؛ دوباره تلاش کنید."); }
+            } else toast("اتصال به گوگل لغو شد.");
+            return;
+        }
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         android.net.Uri uri=data.getData();
         try {
@@ -1857,9 +1867,9 @@ public class MainActivity extends Activity {
         body.addView(button("ذخیره پشتیبان آفلاین",this::saveOfflineBackup));
         body.addView(button("بازیابی پشتیبان آفلاین",this::restoreBackup));
         body.addView(text("پشتیبان آنلاین",20,navy,true));
-        body.addView(text("برای ذخیره آنلاین، در پنجره انتخاب فایل، سرویس ابری مانند Google Drive یا OneDrive را انتخاب کنید. اتصال اینترنت و ورود به حساب آن سرویس لازم است.",15,ink,false));
-        body.addView(button("ذخیره پشتیبان در فضای ابری",()->backup(true)));
-        body.addView(button("بازیابی از فضای ابری",this::restoreBackup));
+        body.addView(text("با حساب گوگل خود وارد شوید تا نسخه پشتیبان مستقیماً در Google Drive ذخیره یا از آن بازیابی شود.",15,ink,false));
+        body.addView(button("ذخیره پشتیبان در Google Drive",()->authorizeDrive(false)));
+        body.addView(button("بازیابی از Google Drive",()->restoreDriveBackup()));
     }
     private void restoreBackup() {
         new AlertDialog.Builder(this).setTitle("بازیابی نسخه پشتیبان")
@@ -1899,6 +1909,166 @@ public class MainActivity extends Activity {
             toast("پشتیبان آفلاین با موفقیت ذخیره شد.");
         } catch(Exception e) { toast("ذخیره پشتیبان ناموفق بود؛ مسیر را بررسی کنید."); }
     }
+
+    // Google Drive cloud backup uses the Android OAuth authorization flow.
+    private static final int DRIVE_AUTH_REQUEST = 91;
+    private boolean driveRestorePending = false;
+
+    private void authorizeDrive(boolean restore) {
+        driveRestorePending = restore;
+        try {
+            java.util.List<com.google.android.gms.common.api.Scope> scopes =
+                java.util.Collections.singletonList(new com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/drive.file"));
+            com.google.android.gms.auth.api.identity.AuthorizationRequest request =
+                com.google.android.gms.auth.api.identity.AuthorizationRequest.builder()
+                    .setRequestedScopes(scopes).build();
+            com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this)
+                .authorize(request)
+                .addOnSuccessListener(auth -> {
+                    if(auth.hasResolution()) {
+                        try {
+                            startIntentSenderForResult(auth.getPendingIntent().getIntentSender(),
+                                DRIVE_AUTH_REQUEST, null, 0, 0, 0);
+                        } catch(Exception e) { toast("باز کردن صفحه تأیید گوگل ممکن نشد."); }
+                    } else handleDriveAuthorization(auth.getAccessToken());
+                })
+                .addOnFailureListener(e -> toast("دریافت مجوز Google Drive ناموفق بود؛ اینترنت و حساب گوگل را بررسی کنید."));
+        } catch(Exception e) { toast("شروع اتصال به Google Drive ممکن نشد."); }
+    }
+
+    private void handleDriveAuthorization(String accessToken) {
+        if(accessToken==null || accessToken.trim().isEmpty()) {
+            toast("گوگل مجوز دسترسی به Drive را صادر نکرد.");
+            return;
+        }
+        if(driveRestorePending) downloadLatestDriveBackup(accessToken);
+        else uploadDriveBackup(accessToken);
+    }
+
+    private void uploadDriveBackup(String token) {
+        toast("در حال آماده‌سازی نسخه پشتیبان...");
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
+            java.io.File snapshot = new java.io.File(getCacheDir(),"sandogh-drive-backup.db");
+            try {
+                db.close();
+                try(java.io.InputStream in=new java.io.FileInputStream(getDatabasePath(fundFile()));
+                    java.io.OutputStream out=new java.io.FileOutputStream(snapshot)) {
+                    byte[] buffer=new byte[8192]; int count;
+                    while((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+                } finally { db=new DatabaseHelper(this,fundFile()); }
+                String boundary="sandogh_"+java.util.UUID.randomUUID().toString().replace("-","");
+                java.net.HttpURLConnection connection=(java.net.HttpURLConnection)
+                    new java.net.URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name").openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(20000); connection.setReadTimeout(60000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Authorization","Bearer "+token);
+                connection.setRequestProperty("Content-Type","multipart/related; boundary="+boundary);
+                String stamp=new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",java.util.Locale.US).format(new java.util.Date());
+                String metadata="{\"name\":\"sandogh-backup-"+stamp+".db\",\"mimeType\":\"application/octet-stream\",\"appProperties\":{\"sandoghBackup\":\"true\"}}";
+                try(java.io.DataOutputStream out=new java.io.DataOutputStream(connection.getOutputStream());
+                    java.io.InputStream in=new java.io.FileInputStream(snapshot)) {
+                    out.writeBytes("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n");
+                    out.write(metadata.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.writeBytes("\r\n--"+boundary+"\r\nContent-Type: application/octet-stream\r\n\r\n");
+                    byte[] buffer=new byte[8192]; int count;
+                    while((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+                    out.writeBytes("\r\n--"+boundary+"--\r\n");
+                }
+                int status=connection.getResponseCode();
+                java.io.InputStream response=status>=200 && status<300 ? connection.getInputStream() : connection.getErrorStream();
+                String responseText="";
+                if(response!=null) try(java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream()) {
+                    byte[] b=new byte[4096]; int n; while((n=response.read(b))!=-1) bytes.write(b,0,n);
+                    responseText=new String(bytes.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+                }
+                connection.disconnect();
+                if(status<200 || status>=300) throw new java.io.IOException("HTTP "+status+" "+responseText);
+                org.json.JSONObject created=new org.json.JSONObject(responseText);
+                String id=created.optString("id","");
+                if(id.isEmpty()) throw new java.io.IOException("شناسه فایل از گوگل دریافت نشد");
+                prefs.edit().putString("drive_last_backup_id",id).putString("drive_last_backup_name",created.optString("name","")).apply();
+                runOnUiThread(() -> toast("پشتیبان با موفقیت در Google Drive ذخیره شد."));
+            } catch(Exception e) {
+                runOnUiThread(() -> toast("ذخیره در Google Drive ناموفق بود؛ اینترنت و دسترسی حساب را بررسی کنید."));
+            } finally { snapshot.delete(); }
+        });
+    }
+
+    private void restoreDriveBackup() {
+        new AlertDialog.Builder(this).setTitle("بازیابی از Google Drive")
+            .setMessage("برای بازیابی، آخرین نسخه پشتیبان صندوق از Google Drive دریافت می‌شود و پس از بررسی، پیش از جایگزینی اطلاعات تأیید نهایی می‌گیرید.")
+            .setNegativeButton("انصراف",null)
+            .setPositiveButton("ادامه", (d,w) -> authorizeDrive(true)).show();
+    }
+
+    private void downloadLatestDriveBackup(String token) {
+        toast("در حال جستجوی پشتیبان در Google Drive...");
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
+            java.io.File temp=new java.io.File(getCacheDir(),"drive-restore-check.db");
+            try {
+                String query="appProperties has { key='sandoghBackup' and value='true' } and trashed=false";
+                String url="https://www.googleapis.com/drive/v3/files?q="+
+                    java.net.URLEncoder.encode(query,"UTF-8")+
+                    "&orderBy=createdTime%20desc&pageSize=1&fields=files(id,name,createdTime)";
+                java.net.HttpURLConnection list=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
+                list.setRequestProperty("Authorization","Bearer "+token);
+                list.setConnectTimeout(20000); list.setReadTimeout(30000);
+                int listStatus=list.getResponseCode();
+                if(listStatus<200 || listStatus>=300) throw new java.io.IOException("جستجوی فایل ناموفق بود");
+                String json;
+                try(java.io.InputStream in=list.getInputStream(); java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream()) {
+                    byte[] b=new byte[4096]; int n; while((n=in.read(b))!=-1) bytes.write(b,0,n);
+                    json=new String(bytes.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+                } finally { list.disconnect(); }
+                org.json.JSONArray files=new org.json.JSONObject(json).optJSONArray("files");
+                if(files==null || files.length()==0) throw new java.io.FileNotFoundException("هیچ نسخه پشتیبانی در Drive پیدا نشد");
+                String fileId=files.getJSONObject(0).getString("id");
+                java.net.HttpURLConnection download=(java.net.HttpURLConnection)new java.net.URL(
+                    "https://www.googleapis.com/drive/v3/files/"+fileId+"?alt=media").openConnection();
+                download.setRequestProperty("Authorization","Bearer "+token);
+                download.setConnectTimeout(20000); download.setReadTimeout(60000);
+                int status=download.getResponseCode();
+                if(status<200 || status>=300) throw new java.io.IOException("دریافت فایل ناموفق بود");
+                try(java.io.InputStream in=download.getInputStream(); java.io.OutputStream out=new java.io.FileOutputStream(temp)) {
+                    byte[] b=new byte[8192]; int n; long total=0;
+                    while((n=in.read(b))!=-1) {
+                        total+=n; if(total>100L*1024L*1024L) throw new java.io.IOException("حجم پشتیبان بیش از حد مجاز است");
+                        out.write(b,0,n);
+                    }
+                } finally { download.disconnect(); }
+                validateAndConfirmDriveRestore(temp);
+            } catch(java.io.FileNotFoundException e) {
+                runOnUiThread(() -> toast("هنوز نسخه پشتیبانی برای این حساب Google Drive پیدا نشد."));
+                temp.delete();
+            } catch(Exception e) {
+                runOnUiThread(() -> toast("بازیابی از Google Drive ناموفق بود؛ اتصال و مجوز حساب را بررسی کنید."));
+                temp.delete();
+            }
+        });
+    }
+
+    private void validateAndConfirmDriveRestore(java.io.File temp) throws Exception {
+        android.database.sqlite.SQLiteDatabase check=android.database.sqlite.SQLiteDatabase.openDatabase(
+            temp.getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+        try {
+            try(Cursor c=check.rawQuery("PRAGMA integrity_check",null)) {
+                if(!c.moveToFirst() || !"ok".equals(c.getString(0))) throw new java.io.IOException("فایل پشتیبان معتبر نیست");
+            }
+            try(Cursor c=check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('members','loans','transactions')",null)) {
+                if(c.getCount()!=3) throw new java.io.IOException("ساختار فایل پشتیبان معتبر نیست");
+            }
+            if(check.getVersion()>5 || check.getVersion()<1) throw new java.io.IOException("نسخه پشتیبان با برنامه سازگار نیست");
+        } finally { check.close(); }
+        runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("تأیید نهایی بازیابی")
+            .setMessage("نسخه پشتیبان دریافت و بررسی شد. اطلاعات فعلی با این نسخه جایگزین می‌شود. ادامه می‌دهید؟")
+            .setNegativeButton("انصراف",(d,w)->temp.delete())
+            .setPositiveButton("بازیابی",(d,w)->{
+                try { restoreCheckedBackup(temp); }
+                catch(Exception ex) { toast("خطای بازیابی: "+ex.getMessage()); }
+            }).show());
+    }
+
     private void backup(boolean online) {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
