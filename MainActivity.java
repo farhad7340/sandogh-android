@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if(!unlocked) { super.onBackPressed(); return; }
         switch(currentPage) {
-            case "صفحه اصلی صندوق": super.onBackPressed(); break; case "مدیریت صندوق‌ها": super.onBackPressed(); break; case "صندوق من": super.onBackPressed(); break;
+            case "صفحه اصلی صندوق": case "مدیریت صندوق‌ها": case "صندوق من": confirmExit(); break;
             case "ثبت وام اضطراری": showEmergency(); break;
             case "ثبت عضو جدید": showMembers(); break;
             case "ثبت تسهیلات": showLoans(); break;
@@ -891,11 +891,28 @@ public class MainActivity extends Activity {
             .setPositiveButton("متوجه شدم",null).show();
     }
 
+    private boolean backupThenExit = false;
+
+    private void finishAfterBackup() {
+        if (!backupThenExit) return;
+        backupThenExit = false;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (!isFinishing()) finish();
+        }, 1200);
+    }
+
     private void confirmExit() {
         new AlertDialog.Builder(this).setTitle("خروج از برنامه")
-            .setMessage("از برنامه صندوق خارج می‌شوید؟ اطلاعات ثبت‌شده حذف نخواهد شد.")
-            .setNegativeButton("ادامه کار",null)
-            .setPositiveButton("خروج",(d,w)->finish()).show();
+            .setMessage("پیش از خروج، روش پشتیبان‌گیری را انتخاب کنید.")
+            .setPositiveButton("پشتیبان‌گیری آنلاین",(d,w)->{
+                backupThenExit=true; authorizeDrive(false);
+            })
+            .setNegativeButton("پشتیبان‌گیری آفلاین",(d,w)->{
+                backupThenExit=true; saveOfflineBackup();
+            })
+            .setNeutralButton("خروج از برنامه",(d,w)->{
+                backupThenExit=false; finish();
+            }).show();
     }
 
     private void changePin() {
@@ -1729,11 +1746,11 @@ public class MainActivity extends Activity {
                     com.google.android.gms.auth.api.identity.AuthorizationResult authResult =
                         com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
                     handleDriveAuthorization(authResult.getAccessToken());
-                } catch(Exception e) { toast("تأیید حساب گوگل انجام نشد؛ دوباره تلاش کنید."); }
-            } else toast("اتصال به گوگل لغو شد.");
+                } catch(Exception e) { backupThenExit=false; toast("تأیید حساب گوگل انجام نشد؛ دوباره تلاش کنید."); }
+            } else { backupThenExit=false; toast("اتصال به گوگل لغو شد."); }
             return;
         }
-        if(result!=RESULT_OK || data==null || data.getData()==null) return;
+        if(result!=RESULT_OK || data==null || data.getData()==null) { if(request==46) backupThenExit=false; return; }
         android.net.Uri uri=data.getData();
         try {
             if(request==46) {
@@ -1741,6 +1758,7 @@ public class MainActivity extends Activity {
                 getContentResolver().takePersistableUriPermission(uri,flags);
                 prefs.edit().putString("offline_backup_tree",uri.toString()).apply();
                 toast("مسیر پشتیبان آفلاین ذخیره شد.");
+                if(backupThenExit) saveOfflineBackup();
             } else if(request==812) {
                 String name="مدرک عضو";
                 try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
@@ -1907,6 +1925,7 @@ public class MainActivity extends Activity {
                 throw e;
             }
             toast("پشتیبان آفلاین با موفقیت ذخیره شد.");
+            finishAfterBackup();
         } catch(Exception e) { toast("ذخیره پشتیبان ناموفق بود؛ مسیر را بررسی کنید."); }
     }
 
@@ -1929,16 +1948,16 @@ public class MainActivity extends Activity {
                         try {
                             startIntentSenderForResult(auth.getPendingIntent().getIntentSender(),
                                 DRIVE_AUTH_REQUEST, null, 0, 0, 0);
-                        } catch(Exception e) { toast("باز کردن صفحه تأیید گوگل ممکن نشد."); }
+                        } catch(Exception e) { backupThenExit=false; toast("باز کردن صفحه تأیید گوگل ممکن نشد."); }
                     } else handleDriveAuthorization(auth.getAccessToken());
                 })
-                .addOnFailureListener(e -> toast("دریافت مجوز Google Drive ناموفق بود؛ اینترنت و حساب گوگل را بررسی کنید."));
-        } catch(Exception e) { toast("شروع اتصال به Google Drive ممکن نشد."); }
+                .addOnFailureListener(e -> { backupThenExit=false; toast("دریافت مجوز Google Drive ناموفق بود؛ اینترنت و حساب گوگل را بررسی کنید."); });
+        } catch(Exception e) { backupThenExit=false; toast("شروع اتصال به Google Drive ممکن نشد."); }
     }
 
     private void handleDriveAuthorization(String accessToken) {
         if(accessToken==null || accessToken.trim().isEmpty()) {
-            toast("گوگل مجوز دسترسی به Drive را صادر نکرد.");
+            backupThenExit=false; toast("گوگل مجوز دسترسی به Drive را صادر نکرد.");
             return;
         }
         if(driveRestorePending) downloadLatestDriveBackup(accessToken);
@@ -1988,9 +2007,9 @@ public class MainActivity extends Activity {
                 String id=created.optString("id","");
                 if(id.isEmpty()) throw new java.io.IOException("شناسه فایل از گوگل دریافت نشد");
                 prefs.edit().putString("drive_last_backup_id",id).putString("drive_last_backup_name",created.optString("name","")).apply();
-                runOnUiThread(() -> toast("پشتیبان با موفقیت در Google Drive ذخیره شد."));
+                runOnUiThread(() -> { toast("پشتیبان با موفقیت در Google Drive ذخیره شد."); finishAfterBackup(); });
             } catch(Exception e) {
-                runOnUiThread(() -> toast("ذخیره در Google Drive ناموفق بود؛ اینترنت و دسترسی حساب را بررسی کنید."));
+                runOnUiThread(() -> { backupThenExit=false; toast("ذخیره در Google Drive ناموفق بود؛ اینترنت و دسترسی حساب را بررسی کنید."); });
             } finally { snapshot.delete(); }
         });
     }
