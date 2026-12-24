@@ -57,6 +57,18 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project found at: $PROJECT_DIR"
 
+      - name: Add Google Drive authorization dependency
+        run: |
+          set -eux
+          python3 - "$PROJECT_DIR/app/build.gradle" <<'PY'
+          import pathlib, sys
+          p=pathlib.Path(sys.argv[1])
+          s=p.read_text()
+          if "play-services-auth" not in s:
+              s += "\ndependencies { implementation 'com.google.android.gms:play-services-auth:21.3.0' }\n"
+          p.write_text(s)
+          PY
+
       - name: Install latest Java files
         run: |
           set -eux
@@ -75,7 +87,7 @@ jobs:
           tree=ET.parse(p)
           root=tree.getroot()
           ns="{http://schemas.android.com/apk/res/android}"
-          for perm in ("android.permission.USE_BIOMETRIC","android.permission.USE_FINGERPRINT","android.permission.POST_NOTIFICATIONS","android.permission.RECEIVE_BOOT_COMPLETED"):
+          for perm in ("android.permission.INTERNET","android.permission.USE_BIOMETRIC","android.permission.USE_FINGERPRINT","android.permission.POST_NOTIFICATIONS","android.permission.RECEIVE_BOOT_COMPLETED"):
               if not any(x.get(ns+"name")==perm for x in root.findall("uses-permission")):
                   ET.SubElement(root,"uses-permission",{ns+"name":perm})
           app=root.find("application")
