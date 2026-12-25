@@ -1,4 +1,5 @@
 # Build the latest dashboard theme and publish a direct APK asset.
+# Build trigger: sub-member primary profile dialog and loan report print.
 name: Build Sandogh Android APK
 
 on:
