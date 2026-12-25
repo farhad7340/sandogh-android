@@ -2752,7 +2752,7 @@ public class MainActivity extends Activity {
         }    }
     private void showEmergency() {
         base("وام‌های اضطراری");
-        body.addView(text("دفتر ثبت انتقال امتیاز صندوق به بانک؛ صرفاً جهت یادداشت و گزارش، بدون تغییر موجودی یا تسهیلات عادی.",16,ink,false));
+        body.addView(text("دفتر ثبت انتقال امتیاز صندوق به بانک؛ صرفاً جهت یادداشت و گزارش، بدون تغییر موجودی یا تسهیلات قرض‌الحسنه.",16,ink,false));
         body.addView(button("＋ ثبت انتقال امتیاز",this::addEmergency));
         body.addView(button("چاپ گزارش وام‌های اضطراری",()->printEmergency()));
         body.addView(text("سوابق انتقال امتیاز",19,navy,true));
