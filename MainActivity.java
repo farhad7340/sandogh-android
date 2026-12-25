@@ -1803,6 +1803,7 @@ public class MainActivity extends Activity {
     private TextView receiptLabel;
     private long receiptToExport;
     private String documentExportType;
+    private void chooseDocument() { chooseDocument(46); }
     private void chooseDocument(int requestCode) {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,requestCode);
@@ -1853,7 +1854,7 @@ public class MainActivity extends Activity {
                 selectedMemberDocumentData=out.toByteArray();
                 if(memberDocumentLabel!=null) memberDocumentLabel.setText(faDigits("مدرک انتخاب‌شده: "+name));
                 toast("مدرک انتخاب شد.");
-            } else if(request==41 || request==45 || request==47) {
+            } else if(request==41 || request==45 || request==46 || request==47) {
                 String name="receipt";
                 try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
                     if(c!=null && c.moveToFirst()) {
@@ -1872,8 +1873,11 @@ public class MainActivity extends Activity {
                     toast("فرم درخواست تسهیلات انتخاب شد.");
                 } else if(request==47) {
                     pendingLoanGuaranteeCheck=out.toByteArray(); pendingLoanGuaranteeCheckName=name;
-                    if(loanGuaranteeCheckLabel!=null) loanGuaranteeCheckLabel.setText("چک ضمانت انتخاب‌شده: "+name);
+                    if(loanGuaranteeCheckLabel!=null) loanGuaranteeCheckLabel.setText("چک ضمانت انتخاب شد.");
                     toast("چک ضمانت انتخاب شد.");
+                } else if(request==46) {
+                    pendingDocument=out.toByteArray(); pendingDocumentName=name;
+                    if(documentLabel!=null) documentLabel.setText("پیوست: "+name);
                 } else { pendingReceipt=out.toByteArray(); pendingReceiptName=name; if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name); }
             } else if(request==42) {
                 try(Cursor c=documentExportType==null ? db.receipt(receiptToExport) : db.document(documentExportType,receiptToExport)) {                    if(!c.moveToFirst()) throw new java.io.IOException("رسید پیدا نشد");
