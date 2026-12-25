@@ -1146,6 +1146,8 @@ public class MainActivity extends Activity {
                             mainMemberId=family.getLong(6);
                         }
                     }
+                    final long linkedMainId=mainMemberId;
+                    final String linkedRelationship=relationship;
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
                     row.setGravity(Gravity.CENTER_VERTICAL);
@@ -1167,9 +1169,9 @@ public class MainActivity extends Activity {
                     if(subMember) {
                         LinearLayout relationRow=new LinearLayout(MainActivity.this);
                         relationRow.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView relationText=text("نسبت: "+relationship,14,ink,true);
+                        TextView relationText=text("نسبت: "+linkedRelationship,14,ink,true);
                         relationRow.addView(relationText,new LinearLayout.LayoutParams(0,-2,1));
-                        Button mainButton=button("نمایش عضو اصلی",()->showMainMemberSummary(mainMemberId));
+                        Button mainButton=button("نمایش عضو اصلی",()->showMainMemberSummary(linkedMainId));
                         relationRow.addView(mainButton,new LinearLayout.LayoutParams(-2,-2));
                         relationRow.setPadding(dp(8),0,dp(8),dp(8));
                         info.addView(relationRow);
