@@ -1136,13 +1136,14 @@ public class MainActivity extends Activity {
                     String name=c.getString(2)+" "+c.getString(3);
                     String familyLabel="عضو اصلی";
                     boolean subMember=false;
+                    long mainMemberId=-1;
+                    String relationship="";
                     try(Cursor family=db.memberFamily(id)) {
                         if(family.moveToFirst() && "SUB".equals(family.getString(0))) {
                             subMember=true;
-                            String rel=family.getString(1)==null?"":family.getString(1);
+                            relationship=family.getString(1)==null?"":family.getString(1);
                             familyLabel="عضو فرعی";
-                            final long mainMemberId=family.getLong(6);
-                            final String relationship=rel;
+                            mainMemberId=family.getLong(6);
                         }
                     }
                     boolean active=c.getInt(5)==1;
