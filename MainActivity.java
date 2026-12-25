@@ -1134,6 +1134,8 @@ public class MainActivity extends Activity {
                         if(profile.moveToFirst() && profile.getString(5)!=null && !profile.getString(5).trim().isEmpty()) joined=profile.getString(5);
                     }
                     String name=c.getString(2)+" "+c.getString(3);
+                    String familyLabel="عضو اصلی";
+                    try(Cursor family=db.memberFamily(id)) { if(family.moveToFirst() && "SUB".equals(family.getString(0))) { String intro=(family.getString(3)==null?"":family.getString(3))+" "+(family.getString(4)==null?"":family.getString(4)); String rel=family.getString(1)==null?"":family.getString(1); familyLabel="عضو فرعی\\nنسبت : "+rel+" "+intro+" با کدملی "+(family.getString(5)==null?"":family.getString(5)); } }
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
                     row.setGravity(Gravity.CENTER_VERTICAL); row.setBackground(panel(Color.WHITE,12));
@@ -1323,6 +1325,14 @@ public class MainActivity extends Activity {
             EditText nid=field("کد ملی ۱۰ رقمی",InputType.TYPE_CLASS_NUMBER); nid.setText(c.getString(1));
             EditText mobile=field("شماره موبایل",InputType.TYPE_CLASS_PHONE); mobile.setText(c.getString(4));
             EditText joined=field("تاریخ عضویت",InputType.TYPE_CLASS_TEXT); joined.setText(c.getString(5));
+            body.addView(text("نوع عضویت",14,ink,true)); Spinner memberType=new Spinner(this); setOptions(memberType,new String[]{"عضو اصلی","عضو فرعی"}); body.addView(memberType);
+            body.addView(text("معرف (فقط از اعضای اصلی)",14,ink,true)); MemberSelection introducer=memberPicker(false,true); introducer.input.setHint("نام یا کد ملی عضو اصلی معرف را انتخاب کنید");
+            body.addView(text("نسبت با معرف",14,ink,true)); String[] relations={"همسر","فرزند","پدر","مادر","خواهر","برادر","بستگان","آشنا"}; Spinner relationship=new Spinner(this); setOptions(relationship,relations); body.addView(relationship);
+            EditText relationshipNote=field("توضیحات نسبت (اختیاری)",InputType.TYPE_CLASS_TEXT);
+            boolean subExisting="SUB".equals(c.getString(7)); memberType.setSelection(subExisting?1:0);
+            if(subExisting) { long intro=c.isNull(8)?-1:c.getLong(8); if(intro>0) selectMember(introducer,intro); String rel=c.getString(9); if(rel!=null) for(int ri=0;ri<relations.length;ri++) if(relations[ri].equals(rel)) relationship.setSelection(ri); relationshipNote.setText(c.getString(10)); }
+            Runnable familyVisibility=()->{boolean sub=memberType.getSelectedItemPosition()==1; introducer.input.setVisibility(sub?View.VISIBLE:View.GONE); relationship.setVisibility(sub?View.VISIBLE:View.GONE); relationshipNote.setVisibility(sub?View.VISIBLE:View.GONE);};
+            memberType.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long row){familyVisibility.run();} public void onNothingSelected(android.widget.AdapterView<?> a){}}); familyVisibility.run();
             long current=db.getCurrentContribution(id,todayPersianDate());
             selectedMemberDocumentName=null; selectedMemberDocumentData=null;
             final boolean[] removeExistingDocument={false};
@@ -1355,7 +1365,9 @@ public class MainActivity extends Activity {
                 if(f.isEmpty()||l.isEmpty()||!n.matches("[0-9]{10}")||!validNationalId(n)) {toast("نام و کد ملی را بررسی کنید.");return;}
                 if(j.isEmpty()) j="ثبت نشده";
                 if(!j.equals("ثبت نشده")&&!validDate(j)) {toast("تاریخ عضویت معتبر نیست.");return;}
-                if(db.updateMemberProfile(id,n,f,l,mobile.getText().toString().trim(),j)) {
+                boolean isSub=memberType.getSelectedItemPosition()==1; long introId=isSub?introducer.selectedId():0;
+                if(isSub && (introId<0 || introId==id)){toast("برای عضو فرعی، معرف اصلی دیگری انتخاب کنید.");return;}
+                if(db.updateMemberProfile(id,n,f,l,mobile.getText().toString().trim(),j,isSub?"SUB":"MAIN",introId,isSub?relationship.getSelectedItem().toString():"",relationshipNote.getText().toString().trim())) {
                     boolean documentOk=true;
                     if(selectedMemberDocumentData!=null && selectedMemberDocumentName!=null)
                         documentOk=db.replaceDocument("member",id,selectedMemberDocumentName,selectedMemberDocumentData);
@@ -1443,6 +1455,12 @@ public class MainActivity extends Activity {
         EditText joined = field("تاریخ عضویت (مثلاً ۱۴۰۵/۰۹/۲۷)", InputType.TYPE_CLASS_TEXT);
         EditText monthly = field("مبلغ سهم ماهانه اولیه به تومان (مثلاً ۵۰۰۰۰۰)", InputType.TYPE_CLASS_NUMBER);
         body.addView(text("مبلغ سهم ماهانه برای هر عضو مستقل است و بعداً قابل افزایش یا کاهش خواهد بود.", 13, ink, false));
+        body.addView(text("نوع عضویت",14,ink,true)); Spinner memberType=new Spinner(this); setOptions(memberType,new String[]{"عضو اصلی","عضو فرعی"}); body.addView(memberType);
+        body.addView(text("معرف (فقط از اعضای اصلی)",14,ink,true)); MemberSelection introducer=memberPicker(false,true); introducer.input.setHint("نام یا کد ملی عضو اصلی معرف را انتخاب کنید");
+        body.addView(text("نسبت با معرف",14,ink,true)); Spinner relationship=new Spinner(this); setOptions(relationship,new String[]{"همسر","فرزند","پدر","مادر","خواهر","برادر","بستگان","آشنا"}); body.addView(relationship);
+        EditText relationshipNote=field("توضیحات نسبت (اختیاری)",InputType.TYPE_CLASS_TEXT);
+        Runnable familyVisibility=()->{boolean sub=memberType.getSelectedItemPosition()==1; introducer.input.setVisibility(sub?View.VISIBLE:View.GONE); relationship.setVisibility(sub?View.VISIBLE:View.GONE); relationshipNote.setVisibility(sub?View.VISIBLE:View.GONE);};
+        memberType.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long row){familyVisibility.run();} public void onNothingSelected(android.widget.AdapterView<?> a){}}); familyVisibility.run();
         selectedMemberDocumentName=null; selectedMemberDocumentData=null;
         memberDocumentLabel=text("هنوز مدرکی انتخاب نشده است",13,ink,false);
         body.addView(memberDocumentLabel);
@@ -1463,7 +1481,9 @@ public class MainActivity extends Activity {
             if (!n.matches("[0-9]{10}") || !validNationalId(n)) { toast("کد ملی معتبر ۱۰ رقمی وارد کنید."); return; }
             if (j.isEmpty()) j = "ثبت نشده";
             final String joinedDate = j;
-            if (db.addMember(n, f, l, m, j, share, selectedMemberDocumentName, selectedMemberDocumentData)) {
+            boolean isSub=memberType.getSelectedItemPosition()==1; long introId=isSub?introducer.selectedId():0;
+            if(isSub && introId<0){toast("برای عضو فرعی، معرف اصلی را انتخاب کنید.");return;}
+            if (db.addMember(n, f, l, m, j, share, selectedMemberDocumentName, selectedMemberDocumentData,isSub?"SUB":"MAIN",introId,isSub?relationship.getSelectedItem().toString():"",relationshipNote.getText().toString().trim())) {
                 selectedMemberDocumentName=null; selectedMemberDocumentData=null;
                 String fullName = f + " " + l;
                 String welcome = "«صندوق مهر و همبستگی قشم»\n\nآقای/خانم " + fullName
@@ -1578,8 +1598,9 @@ public class MainActivity extends Activity {
 
     private void toast(String s) { Toast.makeText(this, faDigits(s), Toast.LENGTH_LONG).show(); }
 
-    private MemberSelection memberPicker() { return memberPicker(false); }
-    private MemberSelection memberPicker(boolean includeInactive) {
+    private MemberSelection memberPicker() { return memberPicker(false,false); }
+    private MemberSelection memberPicker(boolean includeInactive) { return memberPicker(includeInactive,false); }
+    private MemberSelection memberPicker(boolean includeInactive,boolean mainOnly) {
         MemberSelection selection = new MemberSelection();
         selection.input = new AutoCompleteTextView(this);
         selection.input.setHint("نام یا کد ملی عضو را جستجو و انتخاب کنید");
@@ -1589,6 +1610,7 @@ public class MainActivity extends Activity {
         try (Cursor c = db.getMembers("")) {
             while (c.moveToNext()) {
                 if (!includeInactive && c.getInt(5) != 1) continue;
+                if(mainOnly && !db.isMainMember(c.getLong(0))) continue;
                 String name = c.getString(2) + " " + c.getString(3) + " - " + c.getString(1);
                 names.add(name); selection.ids.put(name, c.getLong(0));
             }
@@ -1632,7 +1654,7 @@ public class MainActivity extends Activity {
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
         body.addView(text("انتخاب ضامن از اعضای صندوق",14,ink,true));
-        MemberSelection guarantor = memberPicker(true);
+        MemberSelection guarantor = memberPicker(false,true);
         guarantor.input.setHint("نام یا کد ملی ضامن را جستجو و انتخاب کنید");
         if(editId>=0) { long g=db.loanGuarantor(editId); if(g>0) selectMember(guarantor,g); }
         EditText principal = field("مبلغ تسهیلات به تومان", InputType.TYPE_CLASS_NUMBER);
