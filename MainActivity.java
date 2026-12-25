@@ -1139,15 +1139,18 @@ public class MainActivity extends Activity {
                     try(Cursor family=db.memberFamily(id)) {
                         if(family.moveToFirst() && "SUB".equals(family.getString(0))) {
                             subMember=true;
-                            String intro=(family.getString(3)==null?"":family.getString(3))+" "+(family.getString(4)==null?"":family.getString(4));
                             String rel=family.getString(1)==null?"":family.getString(1);
-                            familyLabel="عضو فرعی\nنسبت : "+rel+" "+intro+" با کدملی "+(family.getString(5)==null?"":family.getString(5));
+                            familyLabel="عضو فرعی";
+                            final long mainMemberId=family.getLong(6);
+                            final String relationship=rel;
                         }
                     }
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.setBackground(panel(subMember?0xfffff1c2:0xffd9f2df,12));
+                    LinearLayout info=new LinearLayout(MainActivity.this);
+                    info.setOrientation(LinearLayout.VERTICAL);
                     TextView item=text(name+"\n"+familyLabel+"\nکد ملی: "+masked+"\nموبایل: "+(c.getString(4)==null?"":c.getString(4))
                         +"\nتاریخ عضویت: "+joined
                         +"\nسهم ماهانه: "+money(monthly)+" تومان"
@@ -1157,9 +1160,20 @@ public class MainActivity extends Activity {
                         +"\nمانده بدهی وام: "+money(remainingDebt/10)+" تومان"
                         +(active?"":"\nعضویت لغوشده"),15,ink,true);
                     item.setTextSize(17);
-                    item.setPadding(dp(12),dp(12),dp(8),dp(12));
+                    item.setPadding(dp(12),dp(12),dp(8),dp(6));
                     item.setOnClickListener(v->showMemberDetails(id));
-                    row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+                    info.addView(item);
+                    if(subMember) {
+                        LinearLayout relationRow=new LinearLayout(MainActivity.this);
+                        relationRow.setGravity(Gravity.CENTER_VERTICAL);
+                        TextView relationText=text("نسبت: "+relationship,14,ink,true);
+                        relationRow.addView(relationText,new LinearLayout.LayoutParams(0,-2,1));
+                        Button mainButton=button("نمایش عضو اصلی",()->showMainMemberSummary(mainMemberId));
+                        relationRow.addView(mainButton,new LinearLayout.LayoutParams(-2,-2));
+                        relationRow.setPadding(dp(8),0,dp(8),dp(8));
+                        info.addView(relationRow);
+                    }
+                    row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
                     Button more=button("⋮",()->{});
                     more.setContentDescription("عملیات عضو "+name);
                     more.setOnClickListener(v->memberMenu(v,id,name,active));
@@ -1192,6 +1206,28 @@ public class MainActivity extends Activity {
             dp(58),dp(58),Gravity.BOTTOM|Gravity.RIGHT);
         fabParams.setMargins(0,0,dp(20),dp(20));
         page.addView(fab,fabParams);
+    }
+
+    private void showMainMemberSummary(long memberId) {
+        if(memberId<=0) { toast("اطلاعات عضو اصلی پیدا نشد."); return; }
+        try(Cursor c=db.getMember(memberId)) {
+            if(!c.moveToFirst()) { toast("عضو اصلی پیدا نشد."); return; }
+            String name=c.getString(2)+" "+c.getString(3);
+            String nationalId=c.getString(1)==null?"":c.getString(1);
+            String mobile=c.getString(4)==null?"":c.getString(4);
+            String joined=c.getString(5)==null?"":c.getString(5);
+            long monthly=db.getCurrentContribution(memberId,todayPersianDate());
+            long[] totals=savings(memberId);
+            String details="نام و نام خانوادگی: "+name
+                +"\nکد ملی: "+nationalId
+                +"\nشماره موبایل: "+mobile
+                +"\nتاریخ عضویت: "+joined
+                +"\nسهم ماهانه: "+money(monthly)+" تومان"
+                +"\nتعداد نوبت‌های واریز: "+money(totals[0])
+                +"\nموجودی اندوخته: "+money(totals[1])+" تومان";
+            new AlertDialog.Builder(this).setTitle("اطلاعات عضو اصلی")
+                .setMessage(details).setPositiveButton("بستن",null).show();
+        }
     }
 
     private void selectMember(MemberSelection selection,long id) {
@@ -2338,7 +2374,7 @@ public class MainActivity extends Activity {
         base("فهرست تسهیلات");
         body.addView(text("دسته‌بندی تسهیلات",16,ink,true));
         Spinner category=new Spinner(this);
-        setOptions(category,new String[]{"همه تسهیلات","تسهیلات عادی","وام‌های اضطراری / انتقال امتیاز"});
+        setOptions(category,new String[]{"همه تسهیلات","تسهیلات قرض‌الحسنه","وام‌های اضطراری / انتقال امتیاز"});
         category.setSelection(loanListFilter);
         body.addView(category);
         category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
@@ -2349,7 +2385,7 @@ public class MainActivity extends Activity {
         });
         boolean found=false;
         if(loanListFilter!=2) {
-            body.addView(text("تسهیلات عادی",18,navy,true));
+            body.addView(text("تسهیلات قرض‌الحسنه",18,navy,true));
             try (Cursor c = db.getLoans()) {
                 while (c.moveToNext()) {
                     found=true;
@@ -2421,7 +2457,38 @@ public class MainActivity extends Activity {
             body.addView(button("چاپ گزارش وام‌های اضطراری",this::printEmergency));
         }
         if(!found) body.addView(text("در این دسته هنوز موردی ثبت نشده است.",15,ink,false));
-        if(loanListFilter!=2) body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
+        if(loanListFilter!=2) {
+            body.addView(button("چاپ گزارش تسهیلات",this::printLoans));
+            body.addView(button("＋ ثبت تسهیلات جدید", this::showLoan));
+        }
+    }
+
+    private void printLoans() {
+        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\nگزارش تسهیلات قرض‌الحسنه\n\n");
+        long count=0,total=0;
+        try(Cursor c=db.getLoans()) {
+            while(c.moveToNext()) {
+                count++; total+=c.getLong(3)/10;
+                out.append(c.getString(1)).append(" ").append(c.getString(2))
+                    .append("\nمبلغ: ").append(money(c.getLong(3)/10)).append(" تومان")
+                    .append(" | اقساط: ").append(faNumber(c.getInt(4)))
+                    .append(" | کارمزد: ").append(faDigits(String.valueOf(c.getDouble(7)))).append("٪")
+                    .append("\nتاریخ: ").append(c.getString(5))
+                    .append(" | وضعیت: ").append(c.getString(6)).append("\n\n");
+            }
+        }
+        out.append("تعداد تسهیلات: ").append(faNumber(count))
+            .append(" | جمع مبلغ: ").append(money(total)).append(" تومان");
+        android.print.PrintManager pm=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
+        android.webkit.WebView web=new android.webkit.WebView(this);
+        web.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public void onPageFinished(android.webkit.WebView view,String url) {
+                pm.print("گزارش تسهیلات",view.createPrintDocumentAdapter("گزارش تسهیلات"),null);
+            }
+        });
+        String html="<html dir='rtl'><meta charset='UTF-8'><body style='font-family:sans-serif;white-space:pre-wrap;line-height:1.8'>"
+            +android.text.TextUtils.htmlEncode(out.toString())+"</body></html>";
+        web.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
     }
 
     private EditText reportFrom, reportTo;
