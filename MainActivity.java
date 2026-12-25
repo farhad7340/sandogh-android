@@ -1135,10 +1135,19 @@ public class MainActivity extends Activity {
                     }
                     String name=c.getString(2)+" "+c.getString(3);
                     String familyLabel="عضو اصلی";
-                    try(Cursor family=db.memberFamily(id)) { if(family.moveToFirst() && "SUB".equals(family.getString(0))) { String intro=(family.getString(3)==null?"":family.getString(3))+" "+(family.getString(4)==null?"":family.getString(4)); String rel=family.getString(1)==null?"":family.getString(1); familyLabel="عضو فرعی\nنسبت : "+rel+" "+intro+" با کدملی "+(family.getString(5)==null?"":family.getString(5)); } }
+                    boolean subMember=false;
+                    try(Cursor family=db.memberFamily(id)) {
+                        if(family.moveToFirst() && "SUB".equals(family.getString(0))) {
+                            subMember=true;
+                            String intro=(family.getString(3)==null?"":family.getString(3))+" "+(family.getString(4)==null?"":family.getString(4));
+                            String rel=family.getString(1)==null?"":family.getString(1);
+                            familyLabel="عضو فرعی\nنسبت : "+rel+" "+intro+" با کدملی "+(family.getString(5)==null?"":family.getString(5));
+                        }
+                    }
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
-                    row.setGravity(Gravity.CENTER_VERTICAL); row.setBackground(panel(Color.WHITE,12));
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setBackground(panel(subMember?0xfffff1c2:Color.WHITE,12));
                     TextView item=text(name+"\n"+familyLabel+"\nکد ملی: "+masked+"\nموبایل: "+(c.getString(4)==null?"":c.getString(4))
                         +"\nتاریخ عضویت: "+joined
                         +"\nسهم ماهانه: "+money(monthly)+" تومان"
