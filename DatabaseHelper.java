@@ -196,7 +196,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT member_type FROM members WHERE id=? AND active=1",new String[]{String.valueOf(id)})) { return c.moveToFirst() && "MAIN".equals(c.getString(0)); }
     }
     public Cursor memberFamily(long id) {
-        return getReadableDatabase().rawQuery("SELECT m.member_type,m.relationship,m.relationship_note,i.first_name,i.last_name,i.national_id FROM members m LEFT JOIN members i ON i.id=m.introducer_member_id WHERE m.id=?",new String[]{String.valueOf(id)});
+        return getReadableDatabase().rawQuery("SELECT m.member_type,m.relationship,m.relationship_note,i.first_name,i.last_name,i.national_id,i.id FROM members m LEFT JOIN members i ON i.id=m.introducer_member_id WHERE m.id=?",new String[]{String.valueOf(id)});
     }
 
     public int getMemberCount() {
