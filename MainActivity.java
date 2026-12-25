@@ -1650,6 +1650,9 @@ public class MainActivity extends Activity {
     private void loanForm(long preset,long editId,long oldPrincipal,int oldCount,String oldDate) {
         base(editId>=0?"ویرایش تسهیلات":"ثبت تسهیلات");
         pendingDocument=null; pendingDocumentName=null;
+        pendingLoanRequestForm=null; pendingLoanRequestFormName=null;
+        pendingLoanGuaranteeCheck=null; pendingLoanGuaranteeCheckName=null;
+        removeLoanRequestForm[0]=false; removeLoanGuaranteeCheck[0]=false;
         body.addView(text("مشخصات تسهیلات", 19, navy, true));
         body.addView(text("انتخاب عضو", 14, ink, true));
         MemberSelection member = memberPicker();
@@ -1703,12 +1706,28 @@ public class MainActivity extends Activity {
                 .setMessage("مبلغ تسهیلات: "+faNumber(p)+" تومان\nکارمزد: "+faNumber(fee)+" تومان\nمبلغ خالص پس از کسر کارمزد: "+faNumber(net)+" تومان\nتعداد اقساط: "+faNumber(n)+"\nمبلغ هر قسط (بر مبنای مبلغ اصل): "+faNumber(p/n)+" تومان")
                 .setPositiveButton("بستن",null).show();
         }));
-        documentLabel=text("درخواست تسهیلات: پیوستی انتخاب نشده",14,ink,false); body.addView(documentLabel);
+        loanRequestFormLabel=text("فرم درخواست تسهیلات: فایلی بارگذاری نشده",14,ink,false);
+        loanGuaranteeCheckLabel=text("چک ضمانت: فایلی بارگذاری نشده",14,ink,false);
         if(editId>=0) {
-            try(Cursor c=db.document("loan",editId)) { if(c.moveToFirst()) documentLabel.setText("پیوست فعلی: "+c.getString(0)); }
-            body.addView(button("حذف پیوست فعلی",()->{pendingDocument=null;pendingDocumentName=null;removeLoanDoc[0]=true;documentLabel.setText("پیوست در زمان ذخیره حذف می‌شود.");}));
+            try(Cursor c=db.document("loan_request_form",editId)) {
+                if(c.moveToFirst()) loanRequestFormLabel.setText("فرم درخواست فعلی: "+c.getString(0));
+            }
+            try(Cursor c=db.document("loan_guarantee_check",editId)) {
+                if(c.moveToFirst()) loanGuaranteeCheckLabel.setText("چک ضمانت فعلی: "+c.getString(0));
+            }
         }
-        body.addView(button("انتخاب یا جایگزینی پیوست درخواست تسهیلات",()->{removeLoanDoc[0]=false;chooseDocument();}));
+        body.addView(loanRequestFormLabel);
+        body.addView(button("بارگذاری فرم درخواست تسهیلات",()->{removeLoanRequestForm[0]=false;chooseDocument(45);}));
+        if(editId>=0) body.addView(button("حذف فرم درخواست تسهیلات",()->{
+            pendingLoanRequestForm=null; pendingLoanRequestFormName=null; removeLoanRequestForm[0]=true;
+            loanRequestFormLabel.setText("فرم درخواست در زمان ذخیره حذف می‌شود.");
+        }));
+        body.addView(loanGuaranteeCheckLabel);
+        body.addView(button("بارگذاری چک ضمانت",()->{removeLoanGuaranteeCheck[0]=false;chooseDocument(47);}));
+        if(editId>=0) body.addView(button("حذف چک ضمانت",()->{
+            pendingLoanGuaranteeCheck=null; pendingLoanGuaranteeCheckName=null; removeLoanGuaranteeCheck[0]=true;
+            loanGuaranteeCheckLabel.setText("چک ضمانت در زمان ذخیره حذف می‌شود.");
+        }));
         body.addView(button("ثبت تسهیلات", () -> {
             long memberId = member.selectedId();
             long guarantorId=guarantor.selectedId();
@@ -1730,7 +1749,14 @@ public class MainActivity extends Activity {
             if (!validDate(paidAt)) { toast("تاریخ پرداخت را صحیح وارد کنید."); return; }
             if(editId>=0) {
                 if(db.editGuaranteedLoan(editId,principalRial,installments,paidAt,feeChoice.getSelectedItemPosition(),pendingDocument!=null,removeLoanDoc[0],pendingDocumentName,pendingDocument,guarantorId)) {
-                    pendingDocument=null; pendingDocumentName=null; toast("تسهیلات ویرایش شد."); showLoans();
+                    try {
+                        persistLoanAttachment(editId,"loan_request_form",pendingLoanRequestFormName,pendingLoanRequestForm,removeLoanRequestForm[0]);
+                        persistLoanAttachment(editId,"loan_guarantee_check",pendingLoanGuaranteeCheckName,pendingLoanGuaranteeCheck,removeLoanGuaranteeCheck[0]);
+                    } catch(Exception ex) { toast("اطلاعات تسهیلات ویرایش شد، اما ذخیره یکی از مدارک ناموفق بود."); return; }
+                    pendingDocument=null; pendingDocumentName=null;
+                    pendingLoanRequestForm=null; pendingLoanRequestFormName=null;
+                    pendingLoanGuaranteeCheck=null; pendingLoanGuaranteeCheckName=null;
+                    toast("تسهیلات و مدارک آن ویرایش شد."); showLoans();
                 } else loanChangeFailed();
                 return;
             }
@@ -1739,7 +1765,13 @@ public class MainActivity extends Activity {
                 toast("مبلغ تسهیلات درخواستی بیشتر از موجودی صندوق است. امکان ثبت وجود ندارد.");
                 return;
             }
-            if (result != -1) { if(pendingDocument!=null) { try { db.saveDocument("loan",result,pendingDocumentName,pendingDocument); } catch(Exception e) { toast("وام ثبت شد ولی ذخیره پیوست ناموفق بود."); } } toast("تسهیلات با موفقیت ثبت شد."); showLoans(); }
+            if (result != -1) {
+                try {
+                    persistLoanAttachment(result,"loan_request_form",pendingLoanRequestFormName,pendingLoanRequestForm,false);
+                    persistLoanAttachment(result,"loan_guarantee_check",pendingLoanGuaranteeCheckName,pendingLoanGuaranteeCheck,false);
+                } catch(Exception e) { toast("تسهیلات ثبت شد، اما ذخیره یکی از مدارک ناموفق بود."); return; }
+                toast("تسهیلات با موفقیت ثبت شد."); showLoans();
+            }
             else toast("ثبت تسهیلات انجام نشد.");
         }));
     }
@@ -1747,14 +1779,24 @@ public class MainActivity extends Activity {
     private byte[] pendingDocument;
     private String pendingDocumentName;
     private TextView documentLabel;
+    private byte[] pendingLoanRequestForm, pendingLoanGuaranteeCheck;
+    private String pendingLoanRequestFormName, pendingLoanGuaranteeCheckName;
+    private TextView loanRequestFormLabel, loanGuaranteeCheckLabel;
+    private final boolean[] removeLoanRequestForm={false}, removeLoanGuaranteeCheck={false};
+    private void persistLoanAttachment(long loanId,String type,String filename,byte[] data,boolean remove) {
+        if(remove) db.deleteDocument(type,loanId);
+        else if(data!=null) {
+            if(!db.replaceDocument(type,loanId,filename,data)) throw new IllegalStateException("ذخیره مدرک ناموفق بود");
+        }
+    }
     private byte[] pendingReceipt;
     private String pendingReceiptName;
     private TextView receiptLabel;
     private long receiptToExport;
     private String documentExportType;
-    private void chooseDocument() {
+    private void chooseDocument(int requestCode) {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,45);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i,requestCode);
     }
     private void chooseReceipt() {
         android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
@@ -1802,7 +1844,7 @@ public class MainActivity extends Activity {
                 selectedMemberDocumentData=out.toByteArray();
                 if(memberDocumentLabel!=null) memberDocumentLabel.setText(faDigits("مدرک انتخاب‌شده: "+name));
                 toast("مدرک انتخاب شد.");
-            } else if(request==41 || request==45) {
+            } else if(request==41 || request==45 || request==47) {
                 String name="receipt";
                 try(Cursor c=getContentResolver().query(uri,null,null,null,null)) {
                     if(c!=null && c.moveToFirst()) {
@@ -1815,8 +1857,15 @@ public class MainActivity extends Activity {
                     byte[] buf=new byte[8192]; int n;
                     while((n=in.read(buf))!=-1) { if(out.size()+n>1000000) throw new java.io.IOException("حداکثر حجم رسید ۱ مگابایت است"); out.write(buf,0,n); }
                 }
-                if(request==45) { pendingDocument=out.toByteArray(); pendingDocumentName=name; if(documentLabel!=null) documentLabel.setText("پیوست: "+name); }
-                else { pendingReceipt=out.toByteArray(); pendingReceiptName=name; if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name); }
+                if(request==45) {
+                    pendingLoanRequestForm=out.toByteArray(); pendingLoanRequestFormName=name;
+                    if(loanRequestFormLabel!=null) loanRequestFormLabel.setText("فرم درخواست انتخاب‌شده: "+name);
+                    toast("فرم درخواست تسهیلات انتخاب شد.");
+                } else if(request==47) {
+                    pendingLoanGuaranteeCheck=out.toByteArray(); pendingLoanGuaranteeCheckName=name;
+                    if(loanGuaranteeCheckLabel!=null) loanGuaranteeCheckLabel.setText("چک ضمانت انتخاب‌شده: "+name);
+                    toast("چک ضمانت انتخاب شد.");
+                } else { pendingReceipt=out.toByteArray(); pendingReceiptName=name; if(receiptLabel!=null) receiptLabel.setText("پیوست: "+name); }
             } else if(request==42) {
                 try(Cursor c=documentExportType==null ? db.receipt(receiptToExport) : db.document(documentExportType,receiptToExport)) {                    if(!c.moveToFirst()) throw new java.io.IOException("رسید پیدا نشد");
                     try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)) { out.write(c.getBlob(1)); }
