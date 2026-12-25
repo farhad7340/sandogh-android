@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "sandogh_local.db";
-    private static final int DB_VERSION = 7;
+    private static final int DB_VERSION = 8;
 
     public DatabaseHelper(Context context) {
         this(context, DB_NAME);
@@ -19,7 +19,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE members (id INTEGER PRIMARY KEY AUTOINCREMENT, national_id TEXT NOT NULL UNIQUE, first_name TEXT NOT NULL, last_name TEXT NOT NULL, mobile TEXT, joined_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE members (id INTEGER PRIMARY KEY AUTOINCREMENT, national_id TEXT NOT NULL UNIQUE, first_name TEXT NOT NULL, last_name TEXT NOT NULL, mobile TEXT, joined_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, member_type TEXT NOT NULL DEFAULT 'MAIN', introducer_member_id INTEGER, relationship TEXT, relationship_note TEXT)");
         db.execSQL("CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, kind TEXT NOT NULL, category TEXT NOT NULL, amount_rial INTEGER NOT NULL, happened_at TEXT NOT NULL, tracking_code TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'ACTIVE', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
         db.execSQL("CREATE TABLE loans (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, principal_rial INTEGER NOT NULL, fee_percent REAL NOT NULL DEFAULT 3, paid_at TEXT NOT NULL, installment_count INTEGER NOT NULL, interval_months INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'ACTIVE', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES members(id))");
         db.execSQL("CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, record_id INTEGER NOT NULL, action TEXT NOT NULL, before_json TEXT, after_json TEXT, reason TEXT, changed_at TEXT NOT NULL)");
@@ -35,6 +35,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 8) {
+            addColumnIfMissing(db, "members", "member_type", "TEXT NOT NULL DEFAULT 'MAIN'");
+            addColumnIfMissing(db, "members", "introducer_member_id", "INTEGER");
+            addColumnIfMissing(db, "members", "relationship", "TEXT");
+            addColumnIfMissing(db, "members", "relationship_note", "TEXT");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_members_introducer ON members(introducer_member_id)");
+        }
         if (oldVersion < 7) {
             boolean found=false;
             try(Cursor c=db.rawQuery("PRAGMA table_info(transactions)",null)) {
@@ -55,6 +62,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
+    private void addColumnIfMissing(SQLiteDatabase db,String table,String column,String definition) {
+        boolean found=false;
+        try(Cursor c=db.rawQuery("PRAGMA table_info("+table+")",null)) { while(c.moveToNext()) if(column.equals(c.getString(1))) found=true; }
+        if(!found) db.execSQL("ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition);
+    }
     private void createDocuments(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS documents (type TEXT NOT NULL, record_id INTEGER NOT NULL, filename TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY(type,record_id))");
     }
@@ -120,6 +132,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public boolean addMember(String nationalId, String first, String last, String mobile,
                              String joinedAt, long initialContributionToman,
                              String documentName, byte[] documentData) {
+        return addMember(nationalId,first,last,mobile,joinedAt,initialContributionToman,documentName,documentData,"MAIN",0,"","");
+    }
+    public boolean addMember(String nationalId, String first, String last, String mobile,
+                             String joinedAt, long initialContributionToman,
+                             String documentName, byte[] documentData,String memberType,long introducerId,String relationship,String relationshipNote) {
+        if("SUB".equals(memberType) && (introducerId<=0 || relationship==null || relationship.trim().isEmpty())) return false;
         SQLiteDatabase database = getWritableDatabase();
         database.beginTransaction();
         try {
@@ -130,6 +148,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             v.put("last_name", last);
             v.put("mobile", mobile);
             v.put("joined_at", joinedAt);
+            v.put("member_type", "SUB".equals(memberType)?"SUB":"MAIN");
+            if("SUB".equals(memberType)) { v.put("introducer_member_id",introducerId); v.put("relationship",relationship); v.put("relationship_note",relationshipNote==null?"":relationshipNote); }
+            else { v.putNull("introducer_member_id"); v.putNull("relationship"); v.putNull("relationship_note"); }
             v.put("created_at", timestamp);
             v.put("updated_at", timestamp);
             long memberId = database.insertOrThrow("members", null, v);
@@ -168,8 +189,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public Cursor getMember(long memberId) {
         return getReadableDatabase().rawQuery(
-                "SELECT id,national_id,first_name,last_name,mobile,joined_at,active FROM members WHERE id=?",
+                "SELECT id,national_id,first_name,last_name,mobile,joined_at,active,member_type,introducer_member_id,relationship,relationship_note FROM members WHERE id=?",
                 new String[]{String.valueOf(memberId)});
+    }
+    public boolean isMainMember(long id) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT member_type FROM members WHERE id=? AND active=1",new String[]{String.valueOf(id)})) { return c.moveToFirst() && "MAIN".equals(c.getString(0)); }
+    }
+    public Cursor memberFamily(long id) {
+        return getReadableDatabase().rawQuery("SELECT m.member_type,m.relationship,m.relationship_note,i.first_name,i.last_name,i.national_id FROM members m LEFT JOIN members i ON i.id=m.introducer_member_id WHERE m.id=?",new String[]{String.valueOf(id)});
     }
 
     public int getMemberCount() {
@@ -260,7 +287,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
     private boolean validGuarantor(long guarantor,long borrower,long exclude) {
-        return guarantor>0 && guarantor!=borrower && activeMemberExists(guarantor) && guaranteeCount(guarantor,exclude)<3;
+        return guarantor>0 && guarantor!=borrower && activeMemberExists(guarantor) && isMainMember(guarantor) && guaranteeCount(guarantor,exclude)<3;
     }
     public long addGuaranteedLoan(long member,long principal,int count,int interval,String date,int fee,long guarantor) {
         SQLiteDatabase d=getWritableDatabase(); d.beginTransaction();
@@ -356,11 +383,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         catch(android.database.sqlite.SQLiteException e) { return false; }
     }
     public boolean updateMemberProfile(long id,String national,String first,String last,String mobile,String joined) {
-        ContentValues v=new ContentValues();
-        v.put("national_id",national); v.put("first_name",first); v.put("last_name",last);
-        v.put("mobile",mobile); v.put("joined_at",joined); v.put("updated_at",now());
-        try { return getWritableDatabase().update("members",v,"id=?",new String[]{String.valueOf(id)})==1; }
-        catch(android.database.sqlite.SQLiteException e) { return false; }
+        return updateMemberProfile(id,national,first,last,mobile,joined,"MAIN",0,"","");
+    }
+    public boolean updateMemberProfile(long id,String national,String first,String last,String mobile,String joined,String memberType,long introducerId,String relationship,String relationshipNote) {
+        if("SUB".equals(memberType) && (introducerId<=0 || introducerId==id || relationship==null || relationship.trim().isEmpty())) return false;
+        ContentValues v=new ContentValues(); v.put("national_id",national); v.put("first_name",first); v.put("last_name",last); v.put("mobile",mobile); v.put("joined_at",joined); v.put("member_type","SUB".equals(memberType)?"SUB":"MAIN");
+        if("SUB".equals(memberType)) { v.put("introducer_member_id",introducerId); v.put("relationship",relationship); v.put("relationship_note",relationshipNote==null?"":relationshipNote); } else { v.putNull("introducer_member_id"); v.putNull("relationship"); v.putNull("relationship_note"); }
+        v.put("updated_at",now());
+        try { return getWritableDatabase().update("members",v,"id=?",new String[]{String.valueOf(id)})==1; } catch(android.database.sqlite.SQLiteException e) { return false; }
     }
     public boolean setMemberActive(long id,boolean active) {
         ContentValues v=new ContentValues(); v.put("active",active?1:0); v.put("updated_at",now());
