@@ -1147,7 +1147,7 @@ public class MainActivity extends Activity {
                     boolean active=c.getInt(5)==1;
                     LinearLayout row=new LinearLayout(MainActivity.this);
                     row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.setBackground(panel(subMember?0xfffff1c2:Color.WHITE,12));
+                    row.setBackground(panel(subMember?0xfffff1c2:0xffd9f2df,12));
                     TextView item=text(name+"\n"+familyLabel+"\nکد ملی: "+masked+"\nموبایل: "+(c.getString(4)==null?"":c.getString(4))
                         +"\nتاریخ عضویت: "+joined
                         +"\nسهم ماهانه: "+money(monthly)+" تومان"
