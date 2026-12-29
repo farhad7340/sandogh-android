@@ -2505,7 +2505,7 @@ public class MainActivity extends Activity {
         reportCategory=new Spinner(this);
         setOptions(reportCategory,new String[]{"همه موارد","سهم عضویت ماهانه","پرداخت قسط تسهیلات","تسویه کامل حساب عضو","عودت مانده سهام عضویت","سایر موارد"});
         body.addView(reportCategory);
-        body.addView(button("ارسال آمار کلی صندوق با پیامک", this::smsFundSummary));
+        body.addView(button("ارسال آمار متنی صندوق", this::smsFundSummary));
         body.addView(button("چاپ آمار کلی صندوق",()->printSummary()));
         body.addView(button("گزارش ضمانت‌ها",()->showGuarantees()));
         body.addView(button("گزارش کلی",()->report(-1,false)));
@@ -2553,75 +2553,60 @@ public class MainActivity extends Activity {
         for(char c:v.toCharArray()) b.append(c>='0' && c<='9'?digits.charAt(c-'0'):c);
         return b.toString();
     }    private String fundSummary() {
-        long members=0, active=0, loans=0, open=0, principal=0;
-        long deposits=0, withdrawals=0, received=0, paid=0, repayments=0;
-        long otherIncome=0, otherExpense=0, feeIncome=0;
-        long emergencyCount=0, emergencyPoints=0;
-        try(Cursor c=db.getMembers("")) {
-            while(c.moveToNext()) { members++; if(c.getInt(5)==1) active++; }
-        }
-        try(Cursor c=db.reportLoans(-1)) {
-            while(c.moveToNext()) {
-                loans++;
-                long p=c.getLong(2);
-                principal+=p;
-                if("ACTIVE".equals(c.getString(5))) open++;
-                // This is the scheduled/assessed fee, not necessarily cash already received.
-                java.math.BigDecimal fee=java.math.BigDecimal.valueOf(p)
-                    .multiply(java.math.BigDecimal.valueOf(c.getDouble(6)))
-                    .divide(java.math.BigDecimal.valueOf(100),0,java.math.RoundingMode.HALF_UP);
-                feeIncome+=fee.longValue();
-            }
-        }
+        long members=0, deposits=0, withdrawals=0, received=0, paid=0;
+        long loanCount=0, activeLoanCount=0, principal=0, activePrincipal=0, installmentsReceived=0;
+        try(Cursor c=db.getMembers("")) { while(c.moveToNext()) members++; }
         try(Cursor c=db.reportTransactions(-1)) {
             while(c.moveToNext()) {
                 long value=c.getLong(4);
                 boolean incoming="دریافت".equals(c.getString(2));
                 String category=c.getString(3);
                 if(incoming) received+=value; else paid+=value;
-                if("سهم عضویت ماهانه".equals(category) && incoming) deposits+=value;
-                if("عودت مانده سهام عضویت".equals(category) && !incoming) withdrawals+=value;
-                if("پرداخت قسط تسهیلات".equals(category) && incoming) repayments+=value;
-                if("سایر موارد".equals(category)) {
-                    if(incoming) otherIncome+=value; else otherExpense+=value;
-                }
+                if(incoming && "سهم عضویت ماهانه".equals(category)) deposits+=value;
+                if(!incoming && ("عودت مانده سهام عضویت".equals(category) || "تسویه کامل حساب عضو".equals(category))) withdrawals+=value;
+                if(incoming && "پرداخت قسط تسهیلات".equals(category)) installmentsReceived+=value;
             }
         }
-        try(Cursor c=db.emergencyRecords()) {
-            while(c.moveToNext()) { emergencyCount++; emergencyPoints+=c.getLong(1); }
+        try(Cursor c=db.reportLoans(-1)) {
+            while(c.moveToNext()) {
+                long amount=c.getLong(2); loanCount++; principal+=amount;
+                if("ACTIVE".equals(c.getString(5))) { activeLoanCount++; activePrincipal+=amount; }
+            }
         }
-        long remaining=Math.max(0,principal-repayments);
-        String t=" تومان", line="───────────────\n";
-        StringBuilder out=new StringBuilder("صندوق مهر و همبستگی قشم\n═══════════════\n");
-        out.append("موجودی صندوق: ").append(faNumber((received-paid-principal)/10)).append(t).append("\n")
-           .append("سپرده خالص اعضا: ").append(faNumber((deposits-withdrawals)/10)).append(t).append("\n").append(line)
-           .append("کل دریافت‌ها: ").append(faNumber(received/10)).append(t).append("\n")
-           .append("کل پرداخت‌ها: ").append(faNumber(paid/10)).append(t).append("\n")
-           .append("واریز سهم عضویت: ").append(faNumber(deposits/10)).append(t).append("\n")
-           .append("عودت سپرده اعضا: ").append(faNumber(withdrawals/10)).append(t).append("\n\n")
-           .append("تسهیلات اقساطی: ").append(faNumber(loans)).append(" مورد | اصل: ").append(faNumber(principal/10)).append(t).append("\n")
-           .append("اقساط دریافت‌شده: ").append(faNumber(repayments/10)).append(t).append("\n")
-           .append("مانده اصل تسهیلات (پس از کسر اقساط ثبت‌شده): ").append(faNumber(remaining/10)).append(t).append("\n")
-           .append("تسهیلات اقساطی تسویه‌نشده بر اساس وضعیت ثبت‌شده: ").append(faNumber(open)).append(" مورد\n").append(line)
-           .append("انتقال امتیاز اضطراری: ").append(faNumber(emergencyCount)).append(" مورد\n")
-           .append("جمع امتیازهای منتقل‌شده: ").append(faNumber(emergencyPoints)).append(" امتیاز\n\n")
-           .append("کارمزد محاسبه‌شده تسهیلات: ").append(faNumber(feeIncome/10)).append(t).append("\n")
-           .append("سایر دریافت‌های ثبت‌شده: ").append(faNumber(otherIncome/10)).append(t).append("\n")
-           .append("سایر پرداخت‌های ثبت‌شده: ").append(faNumber(otherExpense/10)).append(t).append("\n").append(line)
-           .append("تعداد کل اعضا: ").append(faNumber(members)).append("\n")
-           .append("اعضای کنونی: ").append(faNumber(active)).append("\n")
-           .append("اعضای انصرافی: ").append(faNumber(members-active)).append("\n").append(line)
-           .append("جمع تسهیلات اقساطی ثبت‌شده: ").append(faNumber(loans)).append(" مورد\n")
-           .append("جمع انتقال‌های امتیاز اضطراری: ").append(faNumber(emergencyCount)).append(" مورد");
+        long fundBalance=(received-paid-principal)/10;
+        long totalSavings=(deposits-withdrawals)/10;
+        long totalPrincipal=principal/10, activePrincipalToman=activePrincipal/10;
+        long collected=installmentsReceived/10;
+        long uncollected=Math.max(0,principal-installmentsReceived)/10;
+        String separator="═══════════════\\n", line="───────────────\\n";
+        String today=todayPersian(); String[] parts=today.split("\\\\|",2);
+        String day=parts.length>0?parts[0].trim():"";
+        String date=parts.length>1?parts[1].trim():todayPersianDate();
+        StringBuilder out=new StringBuilder("گزارش صندوق مهر و همبستگی قشم\\n\\n");
+        out.append("در روز ").append(day).append("، مورخ ").append(date).append("\\n")
+           .append(separator).append("\\n")
+           .append("تعداد کل اعضا : ").append(faNumber(members)).append("\\n")
+           .append(line)
+           .append("موجودی صندوق : ").append(faNumber(fundBalance)).append(" تومان\\n")
+           .append("جمع کل اندوخته اعضا : ").append(faNumber(totalSavings)).append(" تومان\\n")
+           .append(line)
+           .append("تعداد کل تسهیلات پرداخت شده : ").append(faNumber(loanCount)).append(" فقره\\n")
+           .append("تعداد کل تسهیلات فعال : ").append(faNumber(activeLoanCount)).append(" فقره\\n")
+           .append("جمع کل تسهیلات پرداخت شده : ").append(faNumber(totalPrincipal)).append(" تومان\\n")
+           .append("جمع کل تسهیلات پرداخت شده فعال : ").append(faNumber(activePrincipalToman)).append(" تومان\\n")
+           .append("جمع کل اقساط وصول شده : ").append(faNumber(collected)).append(" تومان\\n")
+           .append("جمع کل اقساط وصول نشده : ").append(faNumber(uncollected)).append(" تومان");
         return out.toString();
     }
     private void smsFundSummary() {
         String out=fundSummary();
-        new AlertDialog.Builder(this).setTitle("پیش‌نمایش گزارش پیامکی").setMessage(out)
-          .setNegativeButton("انصراف",null).setPositiveButton("ارسال پیامک",(d,w)->{
-            android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SENDTO,android.net.Uri.parse("smsto:"));
-            i.putExtra("sms_body",out);
-            try { startActivity(i); } catch(Exception e) { toast("برنامه پیامک پیدا نشد."); }
+        new AlertDialog.Builder(this).setTitle("پیش‌نمایش آمار متنی صندوق").setMessage(out)
+          .setNegativeButton("بستن",null).setPositiveButton("کپی پیام‌ها",(d,w)->{
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null) {
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("گزارش صندوق",out));
+                toast("متن گزارش با موفقیت کپی شد.");
+            } else toast("امکان کپی متن وجود ندارد.");
           }).show();
     }
     private void printSummary() {
