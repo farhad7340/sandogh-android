@@ -2569,33 +2569,47 @@ public class MainActivity extends Activity {
         }
         try(Cursor c=db.reportLoans(-1)) {
             while(c.moveToNext()) {
-                long amount=c.getLong(2); loanCount++; principal+=amount;
-                if("ACTIVE".equals(c.getString(5))) { activeLoanCount++; activePrincipal+=amount; }
+                long amount=c.getLong(2);
+                loanCount++;
+                principal+=amount;
+                if("ACTIVE".equals(c.getString(5))) {
+                    activeLoanCount++;
+                    activePrincipal+=amount;
+                }
             }
         }
+
         long fundBalance=(received-paid-principal)/10;
         long totalSavings=(deposits-withdrawals)/10;
-        long totalPrincipal=principal/10, activePrincipalToman=activePrincipal/10;
+        long totalPrincipal=principal/10;
+        long activePrincipalToman=activePrincipal/10;
         long collected=installmentsReceived/10;
         long uncollected=Math.max(0,principal-installmentsReceived)/10;
-        String separator="═══════════════\\n", line="───────────────\\n";
-        String today=todayPersian(); String[] parts=today.split("\\\\|",2);
-        String day=parts.length>0?parts[0].trim():"";
-        String date=parts.length>1?parts[1].trim():todayPersianDate();
-        StringBuilder out=new StringBuilder("گزارش صندوق مهر و همبستگی قشم\\n\\n");
-        out.append("در روز ").append(day).append("، مورخ ").append(date).append("\\n")
-           .append(separator).append("\\n")
-           .append("تعداد کل اعضا : ").append(faNumber(members)).append("\\n")
-           .append(line)
-           .append("موجودی صندوق : ").append(faNumber(fundBalance)).append(" تومان\\n")
-           .append("جمع کل اندوخته اعضا : ").append(faNumber(totalSavings)).append(" تومان\\n")
-           .append(line)
-           .append("تعداد کل تسهیلات پرداخت شده : ").append(faNumber(loanCount)).append(" فقره\\n")
-           .append("تعداد کل تسهیلات فعال : ").append(faNumber(activeLoanCount)).append(" فقره\\n")
-           .append("جمع کل تسهیلات پرداخت شده : ").append(faNumber(totalPrincipal)).append(" تومان\\n")
-           .append("جمع کل تسهیلات پرداخت شده فعال : ").append(faNumber(activePrincipalToman)).append(" تومان\\n")
-           .append("جمع کل اقساط وصول شده : ").append(faNumber(collected)).append(" تومان\\n")
-           .append("جمع کل اقساط وصول نشده : ").append(faNumber(uncollected)).append(" تومان");
+
+        String separator="═══════════════\n";
+        String line="───────────────\n";
+
+        // Keep weekday and date separate; never split on a regex that can split every character.
+        String today=todayPersian();
+        int divider=today.indexOf("|");
+        String day=(divider>=0?today.substring(0,divider):today).trim();
+        String date=(divider>=0?today.substring(divider+1):todayPersianDate()).trim();
+
+        StringBuilder out=new StringBuilder();
+        out.append("گزارش صندوق مهر و همبستگی قشم\n\n");
+        out.append("در روز ").append(day).append("، مورخ ").append(date).append("\n");
+        out.append(separator).append("\n");
+        out.append("تعداد کل اعضا : ").append(faNumber(members)).append("\n");
+        out.append(line);
+        out.append("موجودی صندوق : ").append(faNumber(fundBalance)).append(" تومان\n");
+        out.append("جمع کل اندوخته اعضا : ").append(faNumber(totalSavings)).append(" تومان\n");
+        out.append(line);
+        out.append("تعداد کل تسهیلات پرداخت شده : ").append(faNumber(loanCount)).append(" فقره\n");
+        out.append("تعداد کل تسهیلات فعال : ").append(faNumber(activeLoanCount)).append(" فقره\n");
+        out.append("جمع کل تسهیلات پرداخت شده : ").append(faNumber(totalPrincipal)).append(" تومان\n");
+        out.append("جمع کل تسهیلات پرداخت شده فعال : ").append(faNumber(activePrincipalToman)).append(" تومان\n");
+        out.append("جمع کل اقساط وصول شده : ").append(faNumber(collected)).append(" تومان\n");
+        out.append("جمع کل اقساط وصول نشده : ").append(faNumber(uncollected)).append(" تومان");
         return out.toString();
     }
     private void smsFundSummary() {
